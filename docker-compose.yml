@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: modernizex-postgres
+    environment:
+      POSTGRES_DB: modernizex
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  legacy-expense-api:
+    build:
+      context: ./legacy-expense-api
+    container_name: legacy-expense-api
+    ports:
+      - "8081:8081"
+    environment:
+      LEGACY_DB_URL: jdbc:postgresql://postgres:5432/modernizex
+      LEGACY_DB_USERNAME: postgres
+      LEGACY_DB_PASSWORD: postgrespassword
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  modernizex:
+    build:
+      context: .
+    container_name: modernizex
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/modernizex
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgrespassword
+      APP_ADMIN_PASSWORD: admin_dev_pass
+      APP_ANALYST_PASSWORD: analyst_dev_pass
+      APP_VIEWER_PASSWORD: viewer_dev_pass
+    depends_on:
+      postgres:
+        condition: service_healthy
+      legacy-expense-api:
+        condition: service_started
