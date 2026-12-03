@@ -8,14 +8,13 @@ import com.sandhya.ModernizeX.dto.CompatibilityResultResponse;
 import com.sandhya.ModernizeX.dto.FindingResponse;
 import com.sandhya.ModernizeX.dto.ModernizationReportResponse;
 import com.sandhya.ModernizeX.dto.ProjectResponse;
+import com.sandhya.ModernizeX.dto.StartAnalysisRequest;
 import com.sandhya.ModernizeX.entity.AnalysisRun;
 import com.sandhya.ModernizeX.entity.ApiEndpoint;
 import com.sandhya.ModernizeX.entity.BusinessRule;
-import com.sandhya.ModernizeX.entity.CompatibilityResult;
 import com.sandhya.ModernizeX.entity.Finding;
 import com.sandhya.ModernizeX.entity.ModernizationReport;
 import com.sandhya.ModernizeX.entity.SourceFile;
-
 import com.sandhya.ModernizeX.enums.AnalysisStatus;
 import com.sandhya.ModernizeX.exception.ResourceNotFoundException;
 import com.sandhya.ModernizeX.repository.AnalysisRunRepository;
@@ -24,6 +23,8 @@ import com.sandhya.ModernizeX.repository.BusinessRuleRepository;
 import com.sandhya.ModernizeX.repository.CompatibilityResultRepository;
 import com.sandhya.ModernizeX.repository.FindingRepository;
 import com.sandhya.ModernizeX.repository.ModernizationReportRepository;
+import com.sandhya.ModernizeX.service.source.ResolvedSource;
+import com.sandhya.ModernizeX.service.source.SourceRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class AnalysisOrchestrator {
@@ -81,12 +84,20 @@ public class AnalysisOrchestrator {
         this.compatibilityResultRepository = compatibilityResultRepository;
     }
 
-    @Transactional
     public AnalysisRunResponse startAnalysisRun(Long projectId, String overrideSourceLocation) {
+        return startAnalysisRun(projectId, new StartAnalysisRequest(overrideSourceLocation));
+    }
+
+    public AnalysisRunResponse startAnalysisRun(Long projectId, StartAnalysisRequest request) {
         ProjectResponse project = projectService.getProjectById(projectId);
+        String overrideSourceLocation = (request != null) ? request.sourceLocation() : null;
         String targetSourceLocation = (overrideSourceLocation != null && !overrideSourceLocation.isBlank())
-                ? overrideSourceLocation
+                ? overrideSourceLocation.trim()
                 : project.sourceLocation();
+        String targetBranch = (request != null && request.branch() != null && !request.branch().isBlank())
+                ? request.branch().trim()
+                : project.sourceBranch();
+        String accessToken = (request != null) ? request.accessToken() : null;
 
         AnalysisRun run = AnalysisRun.builder()
                 .projectId(projectId)
@@ -97,43 +108,93 @@ public class AnalysisOrchestrator {
 
         log.info("Starting ModernizeX Pipeline Analysis Run ID {} for project '{}'", run.getId(), project.name());
 
-        try {
-            // Step 1: Ingestion
-            log.info("[Run {}] Step 1/6: Source Ingestion from {}", run.getId(), targetSourceLocation);
-            List<SourceFile> sourceFiles = sourceIngestionService.ingestSourceDirectory(run.getId(), targetSourceLocation);
+        SourceRequest sourceRequest = new SourceRequest(projectId, run.getId(), targetSourceLocation, targetBranch, accessToken);
 
-            // Step 2: Contract Extraction
-            log.info("[Run {}] Step 2/6: API Contract Extraction (AST Parsing)", run.getId());
-            List<ApiEndpoint> endpoints = contractExtractionService.extractEndpointsFromSourceFiles(run.getId(), sourceFiles);
+        try (ResolvedSource resolvedSource = sourceIngestionService.resolveSource(sourceRequest)) {
+            // Step 1: Ingestion & Language Detection
+            log.info("[Run {}] Step 1/6: Source Ingestion ({}) from {}", run.getId(), resolvedSource.sourceKind(), targetSourceLocation);
+            SourceIngestionService.IngestionOutcome ingestion =
+                    sourceIngestionService.ingestResolvedDirectory(run.getId(), resolvedSource.rootDirectory(), resolvedSource.sourceKind());
+            List<SourceFile> sourceFiles = ingestion.sourceFiles();
+            Map<String, Integer> languageCounts = ingestion.languageCounts();
+            run.setLanguageStats(toJsonMap(languageCounts));
 
-            // Step 3: Business Rule Extraction
-            log.info("[Run {}] Step 3/6: Business Rule Extraction", run.getId());
-            List<BusinessRule> rules = businessRuleExtractionService.extractBusinessRules(run.getId(), sourceFiles);
+            int javaFileCount = languageCounts.getOrDefault("JAVA", 0);
+            if (javaFileCount == 0) {
+                String detectedDesc = languageCounts.isEmpty()
+                        ? "no recognized source files"
+                        : languageCounts.entrySet().stream()
+                                .map(e -> e.getKey() + ": " + e.getValue())
+                                .collect(Collectors.joining(", "));
+                String note = "Language not yet supported for deep analysis (detected: " + detectedDesc + "). "
+                        + "Deep AST contract and business rule extraction currently supports Java only.";
+                run.setAnalysisNotes(note);
+                log.info("[Run {}] {}", run.getId(), note);
+                modernizationReportService.generateReport(run.getId(), project.name(), List.of(), List.of(), List.of(), languageCounts, note);
+                run.setStatus(AnalysisStatus.COMPLETED);
+                run.setCompletedAt(LocalDateTime.now());
+            } else {
+                // Step 2: Contract Extraction
+                log.info("[Run {}] Step 2/6: API Contract Extraction (AST Parsing)", run.getId());
+                ContractExtractionService.ExtractionResult extractionResult =
+                        contractExtractionService.extractEndpointsWithReport(run.getId(), sourceFiles);
+                List<ApiEndpoint> endpoints = extractionResult.endpoints();
+                if (!extractionResult.skippedFiles().isEmpty()) {
+                    run.setSkippedFiles(String.join("\n", extractionResult.skippedFiles()));
+                }
 
-            // Step 4: Risk Analysis Findings
-            log.info("[Run {}] Step 4/6: Risk Analysis Findings & Technical Debt Detection", run.getId());
-            List<Finding> findings = riskAnalysisService.analyzeRisks(run.getId(), sourceFiles, endpoints);
+                // Step 3: Business Rule Extraction
+                log.info("[Run {}] Step 3/6: Business Rule Extraction", run.getId());
+                List<BusinessRule> rules = businessRuleExtractionService.extractBusinessRules(run.getId(), sourceFiles);
 
-            // Step 5: Modernization Report Generation
-            log.info("[Run {}] Step 5/6: Dynamic Modernization Report Roadmap Generation", run.getId());
-            ModernizationReport report = modernizationReportService.generateReport(run.getId(), project.name(), endpoints, rules, findings);
+                // Step 4: Risk Analysis Findings
+                log.info("[Run {}] Step 4/6: Risk Analysis Findings & Technical Debt Detection", run.getId());
+                List<Finding> findings = riskAnalysisService.analyzeRisks(run.getId(), sourceFiles, endpoints);
 
-            // Step 6: Compatibility Test Execution
-            log.info("[Run {}] Step 6/6: Live Semantic Compatibility Testing Execution", run.getId());
-            compatibilityValidationService.runCompatibilityTests(run.getId());
+                // Step 5: Modernization Report Generation
+                log.info("[Run {}] Step 5/6: Dynamic Modernization Report Roadmap Generation", run.getId());
+                modernizationReportService.generateReport(run.getId(), project.name(), endpoints, rules, findings, languageCounts, null);
 
-            run.setStatus(AnalysisStatus.COMPLETED);
-            run.setCompletedAt(LocalDateTime.now());
-            log.info("Analysis Run ID {} completed successfully.", run.getId());
+                // Step 6: Compatibility Test Execution
+                log.info("[Run {}] Step 6/6: Live Semantic Compatibility Testing Execution", run.getId());
+                compatibilityValidationService.runCompatibilityTests(run.getId());
+
+                run.setStatus(AnalysisStatus.COMPLETED);
+                run.setCompletedAt(LocalDateTime.now());
+                log.info("Analysis Run ID {} completed successfully.", run.getId());
+            }
         } catch (Exception e) {
             log.error("Analysis Run ID {} failed: {}", run.getId(), e.getMessage(), e);
             run.setStatus(AnalysisStatus.FAILED);
             run.setCompletedAt(LocalDateTime.now());
-            run.setErrorMessage(e.getMessage());
+            run.setErrorMessage(e.getMessage() != null && !e.getMessage().isBlank()
+                    ? e.getMessage()
+                    : e.getClass().getSimpleName());
         }
 
         AnalysisRun updatedRun = analysisRunRepository.save(run);
         return AnalysisRunResponse.fromEntity(updatedRun);
+    }
+
+    private String toJsonMap(Map<String, Integer> languageCounts) {
+        if (languageCounts == null || languageCounts.isEmpty()) {
+            return "{}";
+        }
+        return languageCounts.entrySet().stream()
+                .map(e -> "\"" + escapeJson(e.getKey()) + "\":" + e.getValue())
+                .collect(Collectors.joining(",", "{", "}"));
+    }
+
+    private String escapeJson(String s) {
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    @Transactional(readOnly = true)
+    public List<AnalysisRunResponse> getAnalysesForProject(Long projectId) {
+        projectService.getProjectById(projectId);
+        return analysisRunRepository.findByProjectIdOrderByStartedAtDescIdDesc(projectId).stream()
+                .map(AnalysisRunResponse::fromEntity)
+                .toList();
     }
 
     @Transactional(readOnly = true)

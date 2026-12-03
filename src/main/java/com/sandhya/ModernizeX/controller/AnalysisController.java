@@ -11,6 +11,7 @@ import com.sandhya.ModernizeX.entity.CompatibilityResult;
 import com.sandhya.ModernizeX.service.AnalysisOrchestrator;
 import com.sandhya.ModernizeX.service.CompatibilityValidationService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,13 +35,23 @@ public class AnalysisController {
         this.compatibilityValidationService = compatibilityValidationService;
     }
 
-    @PostMapping("/api/v1/projects/{projectId}/analyses")
+    @PostMapping(value = "/api/v1/projects/{projectId}/analyses", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AnalysisRunResponse> startAnalysis(
             @PathVariable Long projectId,
             @RequestBody(required = false) StartAnalysisRequest request) {
-        String overridePath = (request != null) ? request.sourceLocation() : null;
-        AnalysisRunResponse response = analysisOrchestrator.startAnalysisRun(projectId, overridePath);
+        AnalysisRunResponse response = analysisOrchestrator.startAnalysisRun(projectId, request);
         return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
+
+    @PostMapping(value = "/api/v1/projects/{projectId}/analyses", consumes = "!" + MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<AnalysisRunResponse> startAnalysisWithoutBody(@PathVariable Long projectId) {
+        AnalysisRunResponse response = analysisOrchestrator.startAnalysisRun(projectId, (StartAnalysisRequest) null);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    }
+
+    @GetMapping("/api/v1/projects/{projectId}/analyses")
+    public ResponseEntity<List<AnalysisRunResponse>> getProjectAnalyses(@PathVariable Long projectId) {
+        return ResponseEntity.ok(analysisOrchestrator.getAnalysesForProject(projectId));
     }
 
     @GetMapping("/api/v1/analyses/{analysisId}")
@@ -74,7 +85,7 @@ public class AnalysisController {
 
     @GetMapping("/api/v1/analyses/{analysisId}/compatibility-results")
     public ResponseEntity<List<CompatibilityResultResponse>> getCompatibilityResults(@PathVariable Long analysisId) {
-        List<CompatibilityResultResponse> dtoList = compatibilityValidationService.runCompatibilityTests(analysisId).stream()
+        List<CompatibilityResultResponse> dtoList = compatibilityValidationService.getCompatibilityResults(analysisId).stream()
                 .map(CompatibilityResultResponse::fromEntity)
                 .toList();
         return ResponseEntity.ok(dtoList);

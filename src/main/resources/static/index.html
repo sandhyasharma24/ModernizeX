@@ -134,12 +134,16 @@
     .badge-ANALYZING{background:rgba(99,102,241,.12);color:#a5b4fc}
     .badge-COMPLETED{background:rgba(16,185,129,.12);color:#6ee7b7}
     .badge-FAILED{background:rgba(239,68,68,.12);color:#fca5a5}
-    .badge-PASS{background:rgba(16,185,129,.12);color:#6ee7b7}
-    .badge-FAIL{background:rgba(239,68,68,.12);color:#fca5a5}
-    .badge-WARNING{background:rgba(245,158,11,.12);color:#fcd34d}
-    .badge-HIGH{background:rgba(239,68,68,.12);color:#fca5a5}
+    .badge-PASS,.badge-PASSED{background:rgba(16,185,129,.12);color:#6ee7b7}
+    .badge-FAIL,.badge-FAILED,.badge-ERROR{background:rgba(239,68,68,.12);color:#fca5a5}
+    .badge-WARNING,.badge-SKIPPED{background:rgba(245,158,11,.12);color:#fcd34d}
+    .badge-CRITICAL,.badge-HIGH{background:rgba(239,68,68,.12);color:#fca5a5}
     .badge-MEDIUM{background:rgba(245,158,11,.12);color:#fcd34d}
     .badge-LOW{background:rgba(16,185,129,.12);color:#6ee7b7}
+    .alert-banner{border-radius:12px;padding:14px 18px;margin-bottom:20px;font-size:13px;line-height:1.5;display:flex;align-items:flex-start;gap:10px}
+    .alert-banner.error{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);color:#fca5a5}
+    .alert-banner.warning{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);color:#fcd34d}
+    .alert-banner.info{background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.35);color:#c7d2fe}
     .project-name{font-size:16px;font-weight:600;margin-bottom:4px}
     .project-desc{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px;
       overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -358,11 +362,21 @@
               <div class="detail-meta">
                 <div class="meta-chip">🔖 ID: <strong id="d-id">—</strong></div>
                 <div class="meta-chip">⚙️ Type: <strong id="d-type">—</strong></div>
-                <div class="meta-chip">📂 Location: <strong id="d-loc" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</strong></div>
+                <div class="meta-chip">📂 Location: <strong id="d-loc" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</strong></div>
+                <div class="meta-chip hidden" id="d-branch-chip">🌿 Branch: <strong id="d-branch">—</strong></div>
                 <div class="meta-chip">📅 Created: <strong id="d-created">—</strong></div>
               </div>
+              <div id="d-git-auth-row" class="hidden" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center">
+                <input id="run-git-branch" type="text" placeholder="Branch/tag override (optional)" style="padding:7px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;width:210px"/>
+                <input id="run-git-token" type="password" placeholder="Access token for private repo (never saved)" autocomplete="off" style="padding:7px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;width:270px"/>
+              </div>
+              <div id="d-languages-row" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center"></div>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap" id="d-actions">
+              <label class="btn-secondary hidden" id="btn-upload-zip" style="cursor:pointer">
+                📦 Upload ZIP
+                <input type="file" id="detail-zip-input" accept=".zip" style="display:none" onchange="uploadProjectZip(this)"/>
+              </label>
               <button class="btn-primary" id="btn-run-analysis" onclick="runAnalysis()">▶ Run Analysis</button>
               <button class="btn-danger" id="btn-del-project" onclick="deleteCurrentProject()">🗑 Delete</button>
             </div>
@@ -396,6 +410,11 @@
             <div class="step-info"><div class="step-label" id="step-5-l">Report</div></div>
           </div>
         </div>
+
+        <!-- Visible analysis error / warning / info banners -->
+        <div id="analysis-error-banner" class="alert-banner error hidden"></div>
+        <div id="analysis-warning-banner" class="alert-banner warning hidden"></div>
+        <div id="analysis-info-banner" class="alert-banner info hidden"></div>
 
         <!-- Analysis tabs -->
         <div id="analysis-section" class="hidden">
@@ -476,13 +495,16 @@
           <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/projects</span><span class="api-desc">List all projects</span></div>
           <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/projects/{id}</span><span class="api-desc">Get project by ID</span></div>
           <div class="api-row"><span class="method-badge method-POST">POST</span><span class="api-path">/api/v1/projects</span><span class="api-desc">Create a new project</span></div>
+          <div class="api-row"><span class="method-badge method-POST">POST</span><span class="api-path">/api/v1/projects/{id}/source/upload</span><span class="api-desc">Upload ZIP archive for project</span></div>
           <div class="api-row"><span class="method-badge method-DELETE">DEL</span><span class="api-path">/api/v1/projects/{id}</span><span class="api-desc">Delete project (ADMIN)</span></div>
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/projects/{id}/analyses</span><span class="api-desc">List analysis runs (newest first)</span></div>
           <div class="api-row"><span class="method-badge method-POST">POST</span><span class="api-path">/api/v1/projects/{id}/analyses</span><span class="api-desc">Start analysis run</span></div>
           <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}</span><span class="api-desc">Get analysis status</span></div>
           <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}/findings</span><span class="api-desc">List modernization findings</span></div>
           <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}/endpoints</span><span class="api-desc">List extracted API endpoints</span></div>
           <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}/business-rules</span><span class="api-desc">List extracted business rules</span></div>
           <div class="api-row"><span class="method-badge method-POST">POST</span><span class="api-path">/api/v1/analyses/{id}/compatibility-tests</span><span class="api-desc">Run compatibility tests</span></div>
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}/compatibility-results</span><span class="api-desc">Get saved compatibility results</span></div>
           <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}/report</span><span class="api-desc">Get aggregate report</span></div>
           <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/actuator/health</span><span class="api-desc">Application health</span></div>
         </div>
@@ -520,7 +542,32 @@
           <option value="OTHER">Other</option>
         </select>
       </div>
-      <div class="form-group"><label>Source Location * <span style="color:var(--muted);font-weight:400">(path or URL)</span></label><input id="proj-source-location" type="text" placeholder="e.g. /path/to/legacy-api or https://github.com/org/repo" required maxlength="500"/></div>
+      <div class="form-group">
+        <label>Source Input Mode *</label>
+        <select id="proj-source-mode" onchange="toggleSourceMode()">
+          <option value="LOCAL">Local Folder Path</option>
+          <option value="GIT">Git Repository (HTTPS)</option>
+          <option value="ZIP">ZIP Archive Upload (.zip)</option>
+        </select>
+      </div>
+      <div id="group-source-location" class="form-group">
+        <label id="lbl-source-location">Local Directory Path *</label>
+        <input id="proj-source-location" type="text" placeholder="e.g. C:/Projects/legacy-expense-api" required maxlength="500"/>
+      </div>
+      <div id="group-git-options" class="hidden">
+        <div class="form-group">
+          <label>Branch / Tag <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+          <input id="proj-git-branch" type="text" placeholder="e.g. main or v1.0.0" maxlength="255"/>
+        </div>
+        <div class="form-group">
+          <label>Access Token <span style="color:var(--muted);font-weight:400">(optional, private repos — never saved)</span></label>
+          <input id="proj-git-token" type="password" placeholder="ghp_... (kept in memory for immediate run only)" autocomplete="off"/>
+        </div>
+      </div>
+      <div id="group-zip-upload" class="form-group hidden">
+        <label>ZIP Archive * <span style="color:var(--muted);font-weight:400">(max 50 MB)</span></label>
+        <input id="proj-zip-file" type="file" accept=".zip"/>
+      </div>
       <div class="modal-footer">
         <button type="button" class="btn-cancel" onclick="closeModal('create-project')">Cancel</button>
         <button type="submit" class="btn-primary" id="btn-create">Create Project</button>
@@ -535,6 +582,7 @@
   // ─── State ─────────────────────────────────────────────────
   let currentUser = null, currentPass = null, currentRole = null;
   let currentProject = null, currentAnalysis = null;
+  const ephemeralGitTokens = {}; // In-memory only; never persisted or logged
 
   // ─── Auth ──────────────────────────────────────────────────
   function authH(extra) {
@@ -567,12 +615,13 @@
     document.getElementById('user-avatar').textContent = currentUser[0].toUpperCase();
     const rt = document.getElementById('role-tag');
     rt.textContent = currentRole; rt.className = 'role-tag role-' + currentRole;
-    if (currentRole === 'VIEWER') document.getElementById('btn-new-project').style.display = 'none';
+    document.getElementById('btn-new-project').style.display = currentRole === 'VIEWER' ? 'none' : '';
     checkHealth(); loadProjects(); showPage('projects');
   }
 
   function logout() {
     currentUser = currentPass = currentRole = currentProject = currentAnalysis = null;
+    Object.keys(ephemeralGitTokens).forEach(k => delete ephemeralGitTokens[k]);
     document.getElementById('app').style.display = 'none';
     document.getElementById('login-page').style.display = 'flex';
     document.getElementById('username').value = '';
@@ -646,13 +695,136 @@
     document.getElementById('d-loc').title = p.sourceLocation;
     document.getElementById('d-created').textContent = p.createdAt ? new Date(p.createdAt).toLocaleString() : 'N/A';
 
-    if (currentRole !== 'ADMIN') document.getElementById('btn-del-project').style.display = 'none';
-    if (currentRole === 'VIEWER') document.getElementById('btn-run-analysis').style.display = 'none';
+    const branchChip = document.getElementById('d-branch-chip');
+    if (p.sourceBranch) {
+      document.getElementById('d-branch').textContent = p.sourceBranch;
+      branchChip.classList.remove('hidden');
+    } else {
+      branchChip.classList.add('hidden');
+    }
+
+    const isGit = /^(https?|ssh):\/\//i.test(p.sourceLocation || '') || (p.sourceLocation || '').startsWith('git@');
+    const gitAuthRow = document.getElementById('d-git-auth-row');
+    gitAuthRow.classList.toggle('hidden', !isGit || currentRole === 'VIEWER');
+    document.getElementById('run-git-branch').value = p.sourceBranch || '';
+    document.getElementById('run-git-token').value = ephemeralGitTokens[p.id] || '';
+
+    const uploadZipBtn = document.getElementById('btn-upload-zip');
+    uploadZipBtn.classList.toggle('hidden', currentRole === 'VIEWER');
+
+    document.getElementById('btn-del-project').style.display = currentRole === 'ADMIN' ? '' : 'none';
+    document.getElementById('btn-run-analysis').style.display = currentRole === 'VIEWER' ? 'none' : '';
+    document.getElementById('btn-run-analysis').innerHTML = '▶ Run Analysis';
 
     resetStepper(); resetAnalysisTabs();
+    hideAnalysisBanners();
+    renderLanguageStats(null);
     document.getElementById('analysis-section').classList.add('hidden');
     document.getElementById('no-analysis-state').classList.remove('hidden');
     showPage('detail');
+
+    // Load past analyses (newest first)
+    try {
+      const res = await fetch(`/api/v1/projects/${p.id}/analyses`, { headers: authH() });
+      if (res.ok) {
+        const analyses = await res.json();
+        if (Array.isArray(analyses) && analyses.length > 0) {
+          currentAnalysis = analyses[0];
+          document.getElementById('btn-run-analysis').innerHTML = '▶ Re-run Analysis';
+          await renderExistingAnalysis(currentAnalysis);
+        }
+      }
+    } catch {
+      // Keep default state if history fetch fails
+    }
+  }
+
+  function hideAnalysisBanners() {
+    const err = document.getElementById('analysis-error-banner');
+    const warn = document.getElementById('analysis-warning-banner');
+    const info = document.getElementById('analysis-info-banner');
+    err.classList.add('hidden'); err.innerHTML = '';
+    warn.classList.add('hidden'); warn.innerHTML = '';
+    info.classList.add('hidden'); info.innerHTML = '';
+  }
+
+  function showAnalysisError(msg) {
+    const err = document.getElementById('analysis-error-banner');
+    err.innerHTML = `<span>❌</span><div><strong>Analysis Failed:</strong> ${esc(msg || 'Unknown error')}</div>`;
+    err.classList.remove('hidden');
+  }
+
+  function showAnalysisWarnings(run) {
+    const msgs = [];
+    if (run.skippedFiles) {
+      msgs.push(`<strong>Skipped unparseable files:</strong><br/><code>${esc(run.skippedFiles).replace(/\n/g, '<br/>')}</code>`);
+    }
+    const warn = document.getElementById('analysis-warning-banner');
+    if (msgs.length) {
+      warn.innerHTML = `<span>⚠️</span><div>${msgs.join('<br/><br/>')}</div>`;
+      warn.classList.remove('hidden');
+    } else {
+      warn.classList.add('hidden');
+      warn.innerHTML = '';
+    }
+
+    const info = document.getElementById('analysis-info-banner');
+    if (run.analysisNotes) {
+      info.innerHTML = `<span>ℹ️</span><div>${esc(run.analysisNotes)}</div>`;
+      info.classList.remove('hidden');
+    } else {
+      info.classList.add('hidden');
+      info.innerHTML = '';
+    }
+
+    renderLanguageStats(run.languageStats);
+  }
+
+  function renderLanguageStats(languageStatsJson) {
+    const row = document.getElementById('d-languages-row');
+    if (!languageStatsJson) {
+      row.classList.add('hidden');
+      row.innerHTML = '';
+      return;
+    }
+    try {
+      const stats = typeof languageStatsJson === 'string' ? JSON.parse(languageStatsJson) : languageStatsJson;
+      const entries = Object.entries(stats || {});
+      if (!entries.length) {
+        row.classList.add('hidden');
+        row.innerHTML = '';
+        return;
+      }
+      row.innerHTML = `<span style="font-size:12px;color:var(--muted)">Languages:</span>` +
+        entries.map(([lang, cnt]) => `<span class="badge badge-ANALYZING">${esc(lang)}: ${esc(cnt)}</span>`).join('');
+      row.classList.remove('hidden');
+    } catch {
+      row.classList.add('hidden');
+    }
+  }
+
+  async function renderExistingAnalysis(run) {
+    hideAnalysisBanners();
+    if (run.status === 'FAILED') {
+      document.getElementById('analysis-section').classList.add('hidden');
+      document.getElementById('no-analysis-state').classList.remove('hidden');
+      activateStepper(2);
+      showAnalysisError(run.errorMessage || 'Analysis run failed.');
+      return;
+    }
+
+    document.getElementById('no-analysis-state').classList.add('hidden');
+    document.getElementById('analysis-section').classList.remove('hidden');
+    showAnalysisWarnings(run);
+    setFindingsLoading();
+    activateStepper(3);
+    await Promise.all([
+      loadFindings(),
+      loadEndpoints(),
+      loadBusinessRules(),
+      loadCompatResults()
+    ]);
+    activateStepper(5);
   }
 
   // ─── Stepper ────────────────────────────────────────────────
@@ -665,6 +837,7 @@
   }
 
   function activateStepper(step) {
+    resetStepper();
     for (let i = 2; i <= step; i++) {
       const b = document.getElementById('step-' + i + '-b');
       const l = document.getElementById('step-' + i + '-l');
@@ -679,28 +852,52 @@
     if (!currentProject) return;
     const btn = document.getElementById('btn-run-analysis');
     btn.disabled = true; btn.innerHTML = '<div class="spinner"></div> Running…';
+    hideAnalysisBanners();
     activateStepper(2);
     document.getElementById('no-analysis-state').classList.add('hidden');
     document.getElementById('analysis-section').classList.remove('hidden');
     setFindingsLoading();
 
     try {
+      const branchOverride = document.getElementById('run-git-branch')?.value.trim() || null;
+      const tokenOverride = document.getElementById('run-git-token')?.value || null;
+      const payload = {};
+      if (branchOverride) payload.branch = branchOverride;
+      if (tokenOverride) payload.accessToken = tokenOverride;
+
       const res = await fetch(`/api/v1/projects/${currentProject.id}/analyses`, {
-        method: 'POST', headers: authH({ 'Content-Type': 'application/json' }), body: '{}'
+        method: 'POST', headers: authH({ 'Content-Type': 'application/json' }), body: JSON.stringify(payload)
       });
       if (!res.ok) { const e = await res.json().catch(()=>{}); throw new Error(e?.message || res.status); }
       currentAnalysis = await res.json();
+
+      if (currentAnalysis.status === 'FAILED') {
+        const errMsg = currentAnalysis.errorMessage || 'Analysis failed.';
+        document.getElementById('analysis-section').classList.add('hidden');
+        document.getElementById('no-analysis-state').classList.remove('hidden');
+        renderLanguageStats(currentAnalysis.languageStats);
+        showAnalysisError(errMsg);
+        toast('Analysis failed: ' + errMsg, 'error');
+        activateStepper(2);
+        return;
+      }
+
+      showAnalysisWarnings(currentAnalysis);
       toast('Analysis started! Loading results…', 'info');
       activateStepper(3);
-      await loadFindings();
-      await loadEndpoints();
-      await loadBusinessRules();
+      await Promise.all([
+        loadFindings(),
+        loadEndpoints(),
+        loadBusinessRules(),
+        loadCompatResults()
+      ]);
       toast('Analysis complete! ✅', 'success');
       activateStepper(5);
     } catch(e) {
       toast('Analysis failed: ' + e.message, 'error');
-      document.getElementById('findings-content').innerHTML =
-        `<div class="empty-state"><div class="empty-icon">❌</div><div class="empty-title">Analysis failed</div><div class="empty-sub">${esc(e.message)}</div></div>`;
+      document.getElementById('analysis-section').classList.add('hidden');
+      document.getElementById('no-analysis-state').classList.remove('hidden');
+      showAnalysisError(e.message);
       activateStepper(2);
     } finally {
       btn.disabled = false; btn.innerHTML = '▶ Re-run Analysis';
@@ -720,19 +917,23 @@
     const el = document.getElementById('findings-content');
     try {
       const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/findings`, { headers: authH() });
+      if (!res.ok) throw new Error(res.status);
       const data = await res.json();
       if (!data.length) { el.innerHTML = emptyState('🎉','No findings','The source looks clean!'); return; }
       el.innerHTML = `<div class="analysis-card">
         <table class="findings-table">
           <thead><tr>
-            <th>Category</th><th>Severity</th><th>Title</th><th>Description</th><th>File</th>
+            <th>Category</th><th>Severity</th><th>Title</th><th>Description &amp; Recommendation</th><th>Source Reference</th>
           </tr></thead>
           <tbody>${data.map(f => `<tr>
             <td><span class="badge badge-${f.category||'LOW'}">${esc(f.category||'—')}</span></td>
             <td><span class="badge badge-${f.severity||'LOW'}">${esc(f.severity||'—')}</span></td>
             <td style="font-weight:600;max-width:200px">${esc(f.title||'—')}</td>
-            <td style="color:var(--muted);max-width:260px;font-size:12px">${esc(f.description||'—')}</td>
-            <td style="font-family:monospace;font-size:11px;color:var(--muted)">${esc(f.sourceFile||'—')}</td>
+            <td style="color:var(--muted);max-width:340px;font-size:12px">
+              <div>${esc(f.description||'—')}</div>
+              ${f.recommendation ? `<div style="margin-top:6px;color:#a5b4fc"><strong>Recommendation:</strong> ${esc(f.recommendation)}</div>` : ''}
+            </td>
+            <td style="font-family:monospace;font-size:11px;color:var(--muted)">${esc(f.sourceReference||'—')}</td>
           </tr>`).join('')}</tbody>
         </table>
       </div>`;
@@ -745,16 +946,21 @@
     const el = document.getElementById('endpoints-content');
     try {
       const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/endpoints`, { headers: authH() });
+      if (!res.ok) throw new Error(res.status);
       const data = await res.json();
       if (!data.length) { el.innerHTML = emptyState('📭','No endpoints extracted',''); return; }
       el.innerHTML = `<div class="analysis-card">
         <table class="findings-table">
-          <thead><tr><th>Method</th><th>Path</th><th>Description</th><th>Deprecated?</th></tr></thead>
+          <thead><tr><th>Method</th><th>Path</th><th>Controller.Method</th><th>Request / Response</th><th>Source Reference</th></tr></thead>
           <tbody>${data.map(e => `<tr>
             <td><span class="method-badge method-${e.httpMethod||'GET'}">${esc(e.httpMethod||'—')}</span></td>
             <td style="font-family:monospace;font-size:12px">${esc(e.path||'—')}</td>
-            <td style="color:var(--muted);font-size:12px">${esc(e.description||'—')}</td>
-            <td>${e.deprecated ? '<span class="badge badge-FAIL">Yes</span>' : '<span class="badge badge-PASS">No</span>'}</td>
+            <td style="font-size:12px"><strong>${esc(e.controllerClass||'—')}</strong>.${esc(e.methodName||'—')}</td>
+            <td style="color:var(--muted);font-size:11px;font-family:monospace">
+              <div>In: ${esc(e.requestType||'none')}</div>
+              <div>Out: ${esc(e.responseType||'—')}</div>
+            </td>
+            <td style="font-family:monospace;font-size:11px;color:var(--muted)">${esc(e.sourceReference||'—')}</td>
           </tr>`).join('')}</tbody>
         </table>
       </div>`;
@@ -767,15 +973,18 @@
     const el = document.getElementById('rules-content');
     try {
       const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/business-rules`, { headers: authH() });
+      if (!res.ok) throw new Error(res.status);
       const data = await res.json();
       if (!data.length) { el.innerHTML = emptyState('📋','No business rules extracted',''); return; }
       el.innerHTML = `<div class="analysis-card">
         <table class="findings-table">
-          <thead><tr><th>Rule Name</th><th>Description</th><th>Source File</th></tr></thead>
+          <thead><tr><th>Rule Title</th><th>Description</th><th>Confidence</th><th>Review?</th><th>Source Reference</th></tr></thead>
           <tbody>${data.map(r => `<tr>
-            <td style="font-weight:600">${esc(r.ruleName||r.name||'—')}</td>
+            <td style="font-weight:600">${esc(r.title||'—')}</td>
             <td style="color:var(--muted);font-size:12px">${esc(r.description||'—')}</td>
-            <td style="font-family:monospace;font-size:11px;color:var(--muted)">${esc(r.sourceFile||'—')}</td>
+            <td style="font-size:12px">${r.confidence != null ? Math.round(r.confidence * 100) + '%' : '—'}</td>
+            <td>${r.requiresHumanReview ? '<span class="badge badge-WARNING">Yes</span>' : '<span class="badge badge-PASS">No</span>'}</td>
+            <td style="font-family:monospace;font-size:11px;color:var(--muted)">${esc(r.sourceReference||'—')}</td>
           </tr>`).join('')}</tbody>
         </table>
       </div>`;
@@ -783,6 +992,17 @@
   }
 
   // ─── Compat Tests ───────────────────────────────────────────
+  async function loadCompatResults() {
+    if (!currentAnalysis) return;
+    const el = document.getElementById('compat-content');
+    try {
+      const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/compatibility-results`, { headers: authH() });
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      renderCompatResults(data);
+    } catch(e) { el.innerHTML = emptyState('⚠️','Failed to load compatibility results', e.message || ''); }
+  }
+
   async function runCompatTests() {
     if (!currentAnalysis) { toast('Run an analysis first', 'error'); return; }
     const el = document.getElementById('compat-content');
@@ -792,6 +1012,7 @@
       const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/compatibility-tests`, {
         method: 'POST', headers: authH()
       });
+      if (!res.ok) throw new Error(res.status);
       const data = await res.json();
       renderCompatResults(data);
       toast('Compatibility tests complete!', 'success');
@@ -801,22 +1022,31 @@
 
   function renderCompatResults(data) {
     const el = document.getElementById('compat-content');
-    if (!data.length) { el.innerHTML = emptyState('📭','No test results',''); return; }
-    const pass = data.filter(d => d.result === 'PASS').length;
+    if (!data.length) { el.innerHTML = emptyState('📭','No test results','Click "Run Tests" to execute compatibility checks.'); return; }
+    const pass = data.filter(d => d.passed === true).length;
+    const skipped = data.filter(d => d.status === 'SKIPPED').length;
+    const failed = data.length - pass - skipped;
     el.innerHTML = `
       <div class="stats-grid" style="margin-bottom:20px">
         <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-label">Passed</div><div class="stat-value" style="color:var(--success)">${pass}</div></div>
-        <div class="stat-card"><div class="stat-icon">❌</div><div class="stat-label">Failed</div><div class="stat-value" style="color:var(--danger)">${data.length-pass}</div></div>
+        <div class="stat-card"><div class="stat-icon">⚠️</div><div class="stat-label">Skipped</div><div class="stat-value" style="color:var(--warning)">${skipped}</div></div>
+        <div class="stat-card"><div class="stat-icon">❌</div><div class="stat-label">Failed</div><div class="stat-value" style="color:var(--danger)">${failed}</div></div>
         <div class="stat-card"><div class="stat-icon">🧪</div><div class="stat-label">Total Tests</div><div class="stat-value">${data.length}</div></div>
       </div>
-      <div class="compat-grid">${data.map(r => `
+      <div class="compat-grid">${data.map(r => {
+        const badgeStatus = r.status || (r.passed ? 'PASSED' : 'FAILED');
+        const legacyText = r.legacyStatus === -1 ? 'Unreachable' : 'HTTP ' + r.legacyStatus;
+        const modernText = r.modernStatus === -1 ? 'Unreachable' : 'HTTP ' + r.modernStatus;
+        return `
         <div class="compat-card">
           <div class="compat-card-top">
-            <div class="compat-name">${esc(r.testName||r.name||'Test')}</div>
-            <span class="badge badge-${r.result||'FAIL'}">${esc(r.result||'—')}</span>
+            <div class="compat-name">Test Case #${esc(r.testCaseId ?? r.id ?? '—')}</div>
+            <span class="badge badge-${esc(badgeStatus)}">${esc(badgeStatus)}</span>
           </div>
-          <div class="compat-detail">${esc(r.details||r.message||'No details.')}</div>
-        </div>`).join('')}
+          <div class="compat-detail" style="margin-bottom:6px"><strong>Legacy:</strong> ${esc(legacyText)} &nbsp;·&nbsp; <strong>Modern:</strong> ${esc(modernText)}</div>
+          <div class="compat-detail">${esc(r.differences || 'No details.')}</div>
+        </div>`;
+      }).join('')}
       </div>`;
   }
 
@@ -827,14 +1057,31 @@
     el.innerHTML = '<div class="loading-row"><div class="spinner"></div> Loading report…</div>';
     try {
       const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/report`, { headers: authH() });
+      if (!res.ok) throw new Error(res.status);
       const data = await res.json();
+      const findings = data.findings || [];
+      const endpoints = data.extractedEndpoints || [];
+      const rules = data.businessRules || [];
+      const highSevCount = findings.filter(f => f.severity === 'CRITICAL' || f.severity === 'HIGH').length;
+      const mr = data.modernizationReport;
       el.innerHTML = `
         <div class="report-grid">
-          <div class="report-stat"><div class="num" style="color:var(--accent)">${data.totalFindings ?? '—'}</div><div class="lbl">Total Findings</div></div>
-          <div class="report-stat"><div class="num" style="color:var(--danger)">${data.criticalFindings ?? data.highSeverityFindings ?? '—'}</div><div class="lbl">High Severity</div></div>
-          <div class="report-stat"><div class="num" style="color:var(--accent3)">${data.totalEndpoints ?? '—'}</div><div class="lbl">API Endpoints</div></div>
-          <div class="report-stat"><div class="num" style="color:var(--success)">${data.totalBusinessRules ?? '—'}</div><div class="lbl">Business Rules</div></div>
+          <div class="report-stat"><div class="num" style="color:var(--accent)">${findings.length}</div><div class="lbl">Total Findings</div></div>
+          <div class="report-stat"><div class="num" style="color:var(--danger)">${highSevCount}</div><div class="lbl">Critical / High</div></div>
+          <div class="report-stat"><div class="num" style="color:var(--accent3)">${endpoints.length}</div><div class="lbl">API Endpoints</div></div>
+          <div class="report-stat"><div class="num" style="color:var(--success)">${rules.length}</div><div class="lbl">Business Rules</div></div>
         </div>
+        ${mr ? `<div class="analysis-card">
+          <div class="analysis-card-header"><strong>Modernization Plan</strong></div>
+          <div class="analysis-card-body" style="font-size:13px;line-height:1.7;color:var(--muted)">
+            <p style="margin-bottom:12px"><strong style="color:var(--text)">Executive Summary:</strong> ${esc(mr.executiveSummary)}</p>
+            <p style="margin-bottom:12px"><strong style="color:var(--text)">Current State:</strong> ${esc(mr.currentState)}</p>
+            <p style="margin-bottom:12px"><strong style="color:var(--text)">Target State:</strong> ${esc(mr.targetState)}</p>
+            <p style="margin-bottom:6px"><strong style="color:var(--text)">Migration Phases:</strong></p>
+            <pre style="white-space:pre-wrap;font-family:inherit;color:#c7d2fe;margin-bottom:12px">${esc(mr.migrationPhases)}</pre>
+            <p><strong style="color:var(--text)">Human Review Items:</strong> ${esc(mr.humanReviewItems)}</p>
+          </div>
+        </div>` : ''}
         <div class="analysis-card">
           <div class="analysis-card-header"><strong>Raw Report JSON</strong></div>
           <div class="analysis-card-body">
@@ -888,41 +1135,136 @@
     } catch { toast('Network error.', 'error'); }
   }
 
+  // ─── Source mode & ZIP upload ──────────────────────────────────
+  function toggleSourceMode() {
+    const mode = document.getElementById('proj-source-mode').value;
+    const locGroup = document.getElementById('group-source-location');
+    const locInput = document.getElementById('proj-source-location');
+    const locLabel = document.getElementById('lbl-source-location');
+    const gitGroup = document.getElementById('group-git-options');
+    const zipGroup = document.getElementById('group-zip-upload');
+    const zipInput = document.getElementById('proj-zip-file');
+
+    if (mode === 'ZIP') {
+      locGroup.classList.add('hidden');
+      locInput.required = false;
+      gitGroup.classList.add('hidden');
+      zipGroup.classList.remove('hidden');
+      zipInput.required = true;
+    } else if (mode === 'GIT') {
+      locGroup.classList.remove('hidden');
+      locInput.required = true;
+      locLabel.textContent = 'Git Repository URL (HTTPS) *';
+      locInput.placeholder = 'e.g. https://github.com/org/repo';
+      gitGroup.classList.remove('hidden');
+      zipGroup.classList.add('hidden');
+      zipInput.required = false;
+    } else {
+      locGroup.classList.remove('hidden');
+      locInput.required = true;
+      locLabel.textContent = 'Local Directory Path *';
+      locInput.placeholder = 'e.g. C:/Projects/legacy-expense-api';
+      gitGroup.classList.add('hidden');
+      zipGroup.classList.add('hidden');
+      zipInput.required = false;
+    }
+  }
+
+  async function uploadProjectZip(input) {
+    if (!currentProject || !input.files || !input.files[0]) return;
+    const file = input.files[0];
+    const formData = new FormData();
+    formData.append('file', file);
+    toast('Uploading ZIP archive…', 'info');
+    try {
+      const res = await fetch(`/api/v1/projects/${currentProject.id}/source/upload`, {
+        method: 'POST',
+        headers: authH(),
+        body: formData
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || res.status);
+      }
+      const updated = await res.json();
+      toast('ZIP archive uploaded!', 'success');
+      await loadProjects();
+      await openProjectDetail(updated);
+    } catch (e) {
+      toast('ZIP upload failed: ' + e.message, 'error');
+    } finally {
+      input.value = '';
+    }
+  }
+
   // ─── Create project ───────────────────────────────────────────
   document.getElementById('project-form').addEventListener('submit', async e => {
     e.preventDefault();
     const name = document.getElementById('proj-name').value.trim();
     const desc = document.getElementById('proj-desc').value.trim();
     const sourceType = document.getElementById('proj-source-type').value;
-    const sourceLocation = document.getElementById('proj-source-location').value.trim();
+    const mode = document.getElementById('proj-source-mode').value;
+    const sourceLocation = mode === 'ZIP'
+      ? 'zip://pending'
+      : document.getElementById('proj-source-location').value.trim();
+    const sourceBranch = mode === 'GIT' ? document.getElementById('proj-git-branch').value.trim() : '';
+    const gitToken = mode === 'GIT' ? document.getElementById('proj-git-token').value : '';
+    const zipFile = mode === 'ZIP' ? document.getElementById('proj-zip-file').files[0] : null;
+
+    if (mode === 'ZIP' && !zipFile) {
+      toast('Please select a .zip archive to upload.', 'error');
+      return;
+    }
+
     const btn = document.getElementById('btn-create');
     btn.disabled = true; btn.textContent = 'Creating…';
     try {
       const res = await fetch('/api/v1/projects', {
         method: 'POST',
         headers: authH({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ name, description: desc, sourceType, sourceLocation })
+        body: JSON.stringify({ name, description: desc, sourceType, sourceLocation, sourceBranch: sourceBranch || null })
       });
       if (res.ok || res.status === 201) {
-        const p = await res.json();
+        let p = await res.json();
+        if (mode === 'ZIP' && zipFile) {
+          const formData = new FormData();
+          formData.append('file', zipFile);
+          const upRes = await fetch(`/api/v1/projects/${p.id}/source/upload`, {
+            method: 'POST',
+            headers: authH(),
+            body: formData
+          });
+          if (!upRes.ok) {
+            const upErr = await upRes.json().catch(() => ({}));
+            throw new Error('Project created, but ZIP upload failed: ' + (upErr.message || upRes.status));
+          }
+          p = await upRes.json();
+        }
+        if (mode === 'GIT' && gitToken) {
+          ephemeralGitTokens[p.id] = gitToken;
+        }
         toast('Project created! 🎉', 'success');
         closeModal('create-project');
         await loadProjects();
-        openProjectDetail(p);   // ← go straight to the detail page
+        openProjectDetail(p);
       } else {
         const err = await res.json().catch(()=>({}));
         const msg = err.message || (err.errors && Object.values(err.errors).join(', ')) || res.status;
         toast('Error: ' + msg, 'error');
       }
-    } catch { toast('Network error.', 'error'); }
+    } catch (ex) { toast('Error: ' + (ex?.message || 'Network error.'), 'error'); }
     finally { btn.disabled = false; btn.textContent = 'Create Project'; }
   });
 
   // ─── Modals ──────────────────────────────────────────────────
-  function openModal(id)  { document.getElementById('modal-' + id).classList.add('open'); }
+  function openModal(id)  {
+    if (id === 'create-project') { toggleSourceMode(); }
+    document.getElementById('modal-' + id).classList.add('open');
+  }
   function closeModal(id) {
     document.getElementById('modal-' + id).classList.remove('open');
     document.getElementById('project-form')?.reset();
+    toggleSourceMode();
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open')); });
 

@@ -1,7 +1,10 @@
 package com.sandhya.ModernizeX.entity;
 
+import com.sandhya.ModernizeX.enums.CompatibilityStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -35,6 +38,10 @@ public class CompatibilityResult {
 
     @Column(nullable = false)
     private Boolean passed;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private CompatibilityStatus status;
 
     @Column(name = "legacy_status", nullable = false)
     private Integer legacyStatus;

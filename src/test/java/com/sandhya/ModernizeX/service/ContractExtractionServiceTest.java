@@ -67,4 +67,26 @@ class ContractExtractionServiceTest {
         assertThat(ep.getControllerClass()).isEqualTo("SampleController");
         assertThat(ep.getMethodName()).isEqualTo("getItem");
     }
+
+    @Test
+    void extractEndpointsWithReport_whenMalformedJavaFile_shouldRecordSkippedFileAndContinue() throws IOException {
+        Path brokenFile = tempDir.resolve("BrokenController.java");
+        Files.writeString(brokenFile, "public class BrokenController { @GetMapping( ");
+
+        SourceFile sf = SourceFile.builder()
+                .id(2L)
+                .analysisRunId(100L)
+                .fileName("BrokenController.java")
+                .relativePath("BrokenController.java")
+                .language("JAVA")
+                .sourceReference(brokenFile.toString())
+                .build();
+
+        ContractExtractionService.ExtractionResult result =
+                contractExtractionService.extractEndpointsWithReport(100L, List.of(sf));
+
+        assertThat(result.endpoints()).isEmpty();
+        assertThat(result.skippedFiles()).hasSize(1);
+        assertThat(result.skippedFiles().get(0)).contains("BrokenController.java");
+    }
 }

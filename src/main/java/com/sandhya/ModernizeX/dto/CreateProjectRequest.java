@@ -18,5 +18,12 @@ public record CreateProjectRequest(
 
     @NotBlank(message = "Source location must not be blank")
     @Size(max = 500, message = "Source location must not exceed 500 characters")
-    String sourceLocation
-) {}
+    String sourceLocation,
+
+    @Size(max = 255, message = "Source branch must not exceed 255 characters")
+    String sourceBranch
+) {
+    public CreateProjectRequest(String name, String description, SourceType sourceType, String sourceLocation) {
+        this(name, description, sourceType, sourceLocation, null);
+    }
+}

@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface CompatibilityResultRepository extends JpaRepository<CompatibilityResult, Long> {
     List<CompatibilityResult> findByAnalysisRunId(Long analysisRunId);
+
+    void deleteByAnalysisRunId(Long analysisRunId);
 }

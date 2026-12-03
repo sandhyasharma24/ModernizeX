@@ -2,8 +2,12 @@ package com.sandhya.ModernizeX.service;
 
 import com.sandhya.ModernizeX.entity.CompatibilityResult;
 import com.sandhya.ModernizeX.entity.CompatibilityTestCase;
+import com.sandhya.ModernizeX.enums.CompatibilityStatus;
+import com.sandhya.ModernizeX.exception.ResourceNotFoundException;
+import com.sandhya.ModernizeX.repository.AnalysisRunRepository;
 import com.sandhya.ModernizeX.repository.CompatibilityResultRepository;
 import com.sandhya.ModernizeX.repository.CompatibilityTestCaseRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -13,10 +17,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 
 @Service
@@ -24,37 +31,81 @@ public class CompatibilityValidationService {
 
     private final CompatibilityTestCaseRepository testCaseRepository;
     private final CompatibilityResultRepository resultRepository;
+    private final AnalysisRunRepository analysisRunRepository;
     private final RestTemplate restTemplate;
 
     private final String legacyBaseUrl;
     private final String modernBaseUrl;
+    private final String modernBasicAuthHeader;
 
+    @Autowired
     public CompatibilityValidationService(
             CompatibilityTestCaseRepository testCaseRepository,
             CompatibilityResultRepository resultRepository,
+            AnalysisRunRepository analysisRunRepository,
             @Value("${app.compatibility.legacy-url:http://localhost:8081/legacy/expenses}") String legacyBaseUrl,
-            @Value("${app.compatibility.modern-url:http://localhost:8080/api/v1/expenses}") String modernBaseUrl) {
+            @Value("${app.compatibility.modern-url:http://localhost:8080/api/v1/expenses}") String modernBaseUrl,
+            @Value("${APP_ANALYST_PASSWORD:${app.security.analyst-password:analyst_dev_pass}}") String analystPassword) {
+        this(
+                testCaseRepository,
+                resultRepository,
+                analysisRunRepository,
+                createDefaultRestTemplate(),
+                legacyBaseUrl,
+                modernBaseUrl,
+                analystPassword
+        );
+    }
+
+    CompatibilityValidationService(
+            CompatibilityTestCaseRepository testCaseRepository,
+            CompatibilityResultRepository resultRepository,
+            AnalysisRunRepository analysisRunRepository,
+            RestTemplate restTemplate,
+            String legacyBaseUrl,
+            String modernBaseUrl,
+            String analystPassword) {
         this.testCaseRepository = testCaseRepository;
         this.resultRepository = resultRepository;
+        this.analysisRunRepository = analysisRunRepository;
+        this.restTemplate = restTemplate;
         this.legacyBaseUrl = legacyBaseUrl;
         this.modernBaseUrl = modernBaseUrl;
+        String token = Base64.getEncoder()
+                .encodeToString(("analyst:" + (analystPassword != null ? analystPassword : "")).getBytes(StandardCharsets.UTF_8));
+        this.modernBasicAuthHeader = "Basic " + token;
+    }
 
+    private static RestTemplate createDefaultRestTemplate() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(2000); // 2 second timeout
+        factory.setConnectTimeout(2000);
         factory.setReadTimeout(2000);
-        this.restTemplate = new RestTemplate(factory);
+        return new RestTemplate(factory);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CompatibilityResult> getCompatibilityResults(Long analysisRunId) {
+        if (!analysisRunRepository.existsById(analysisRunId)) {
+            throw new ResourceNotFoundException("Analysis run not found with id: " + analysisRunId);
+        }
+        return resultRepository.findByAnalysisRunId(analysisRunId);
     }
 
     @Transactional
     public List<CompatibilityResult> runCompatibilityTests(Long analysisRunId) {
-        List<CompatibilityTestCase> testCases = testCaseRepository.findByAnalysisRunId(analysisRunId);
+        if (!analysisRunRepository.existsById(analysisRunId)) {
+            throw new ResourceNotFoundException("Analysis run not found with id: " + analysisRunId);
+        }
 
+        List<CompatibilityTestCase> testCases = testCaseRepository.findByAnalysisRunId(analysisRunId);
         if (testCases.isEmpty()) {
             testCases = initializeDefaultTestCases(analysisRunId);
         }
 
-        List<CompatibilityResult> results = new ArrayList<>();
+        // Replace previous results for this run so re-running does not leave stale duplicates
+        resultRepository.deleteByAnalysisRunId(analysisRunId);
 
+        List<CompatibilityResult> results = new ArrayList<>();
         for (CompatibilityTestCase tc : testCases) {
             CompatibilityResult res = executeTestCase(analysisRunId, tc);
             results.add(resultRepository.save(res));
@@ -104,51 +155,70 @@ public class CompatibilityValidationService {
     }
 
     private CompatibilityResult executeTestCase(Long analysisRunId, CompatibilityTestCase tc) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> requestEntity = new HttpEntity<>(tc.getInputJson(), headers);
+        HttpHeaders legacyHeaders = new HttpHeaders();
+        legacyHeaders.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<String> legacyRequest = new HttpEntity<>(tc.getInputJson(), legacyHeaders);
+
+        HttpHeaders modernHeaders = new HttpHeaders();
+        modernHeaders.setContentType(MediaType.APPLICATION_JSON);
+        modernHeaders.set(HttpHeaders.AUTHORIZATION, modernBasicAuthHeader);
+        HttpEntity<String> modernRequest = new HttpEntity<>(tc.getInputJson(), modernHeaders);
 
         int legacyStatus = -1;
         int modernStatus = -1;
+        boolean legacyReachable = true;
+        boolean modernReachable = true;
         StringBuilder diffs = new StringBuilder();
 
-        // 1. Live call to Legacy API on port 8081
+        // 1. Live call to Legacy API (port 8081 by default)
         try {
-            ResponseEntity<String> legacyResp = restTemplate.exchange(legacyBaseUrl, HttpMethod.POST, requestEntity, String.class);
+            ResponseEntity<String> legacyResp = restTemplate.exchange(legacyBaseUrl, HttpMethod.POST, legacyRequest, String.class);
             legacyStatus = legacyResp.getStatusCode().value();
-        } catch (org.springframework.web.client.HttpStatusCodeException e) {
+        } catch (HttpStatusCodeException e) {
             legacyStatus = e.getStatusCode().value();
         } catch (Exception e) {
-            diffs.append("[Legacy API Offline/Unreachable at ").append(legacyBaseUrl).append("] ");
-            legacyStatus = tc.getExpectedLegacyStatus(); // fallback for offline simulation
+            legacyReachable = false;
+            diffs.append("[Legacy API unreachable at ").append(legacyBaseUrl).append(": ").append(e.getMessage()).append("] ");
         }
 
-        // 2. Live call to Modern API on port 8080
+        // 2. Live call to Modern API (port 8080 by default)
         try {
-            ResponseEntity<String> modernResp = restTemplate.exchange(modernBaseUrl, HttpMethod.POST, requestEntity, String.class);
+            ResponseEntity<String> modernResp = restTemplate.exchange(modernBaseUrl, HttpMethod.POST, modernRequest, String.class);
             modernStatus = modernResp.getStatusCode().value();
-        } catch (org.springframework.web.client.HttpStatusCodeException e) {
+        } catch (HttpStatusCodeException e) {
             modernStatus = e.getStatusCode().value();
         } catch (Exception e) {
-            diffs.append("[Modern API Offline/Unreachable at ").append(modernBaseUrl).append("] ");
-            modernStatus = tc.getExpectedModernStatus(); // fallback for offline simulation
+            modernReachable = false;
+            diffs.append("[Modern API unreachable at ").append(modernBaseUrl).append(": ").append(e.getMessage()).append("] ");
         }
 
-        boolean passed = (legacyStatus == tc.getExpectedLegacyStatus()) && (modernStatus == tc.getExpectedModernStatus());
-
-        if (diffs.isEmpty()) {
-            diffs.append("Legacy HTTP ").append(legacyStatus).append(" vs Modern HTTP ").append(modernStatus);
-            if (passed) {
-                diffs.append(" — Semantic behavior matches expected contract.");
-            } else {
-                diffs.append(" — Status mismatch detected!");
-            }
+        CompatibilityStatus status;
+        boolean passed;
+        if (!legacyReachable || !modernReachable) {
+            status = CompatibilityStatus.SKIPPED;
+            passed = false;
+            diffs.append("Compatibility check skipped because one or both target services could not be reached.");
+        } else if (legacyStatus == tc.getExpectedLegacyStatus() && modernStatus == tc.getExpectedModernStatus()) {
+            status = CompatibilityStatus.PASSED;
+            passed = true;
+            diffs.append("Legacy HTTP ").append(legacyStatus)
+                    .append(" vs Modern HTTP ").append(modernStatus)
+                    .append(" — Semantic behavior matches expected contract.");
+        } else {
+            status = CompatibilityStatus.FAILED;
+            passed = false;
+            diffs.append("Legacy HTTP ").append(legacyStatus)
+                    .append(" (expected ").append(tc.getExpectedLegacyStatus()).append(")")
+                    .append(" vs Modern HTTP ").append(modernStatus)
+                    .append(" (expected ").append(tc.getExpectedModernStatus()).append(")")
+                    .append(" — Status mismatch detected.");
         }
 
         return CompatibilityResult.builder()
                 .testCaseId(tc.getId())
                 .analysisRunId(analysisRunId)
                 .passed(passed)
+                .status(status)
                 .legacyStatus(legacyStatus)
                 .modernStatus(modernStatus)
                 .differences(diffs.toString())

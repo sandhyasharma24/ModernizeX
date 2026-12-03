@@ -11,6 +11,8 @@ import com.github.javaparser.ast.expr.SingleMemberAnnotationExpr;
 import com.sandhya.ModernizeX.entity.ApiEndpoint;
 import com.sandhya.ModernizeX.entity.SourceFile;
 import com.sandhya.ModernizeX.repository.ApiEndpointRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,10 @@ import java.util.Optional;
 @Service
 public class ContractExtractionService {
 
+    private static final Logger log = LoggerFactory.getLogger(ContractExtractionService.class);
+
+    public record ExtractionResult(List<ApiEndpoint> endpoints, List<String> skippedFiles) {}
+
     private final ApiEndpointRepository apiEndpointRepository;
 
     public ContractExtractionService(ApiEndpointRepository apiEndpointRepository) {
@@ -31,7 +37,13 @@ public class ContractExtractionService {
 
     @Transactional
     public List<ApiEndpoint> extractEndpointsFromSourceFiles(Long analysisRunId, List<SourceFile> sourceFiles) {
+        return extractEndpointsWithReport(analysisRunId, sourceFiles).endpoints();
+    }
+
+    @Transactional
+    public ExtractionResult extractEndpointsWithReport(Long analysisRunId, List<SourceFile> sourceFiles) {
         List<ApiEndpoint> extractedEndpoints = new ArrayList<>();
+        List<String> skippedFiles = new ArrayList<>();
 
         for (SourceFile sf : sourceFiles) {
             if (!"JAVA".equalsIgnoreCase(sf.getLanguage())) {
@@ -40,6 +52,8 @@ public class ContractExtractionService {
 
             File file = new File(sf.getSourceReference());
             if (!file.exists()) {
+                log.warn("[Run {}] Skipping missing Java source file '{}'", analysisRunId, sf.getRelativePath());
+                skippedFiles.add(sf.getRelativePath() + " (file missing)");
                 continue;
             }
 
@@ -58,13 +72,24 @@ public class ContractExtractionService {
                     }
                 }
             } catch (FileNotFoundException e) {
-                // Ignore unreadable files gracefully
+                log.warn("[Run {}] Could not open Java file '{}': {}", analysisRunId, sf.getRelativePath(), e.getMessage());
+                skippedFiles.add(sf.getRelativePath() + " (unreadable: " + e.getMessage() + ")");
             } catch (Exception e) {
-                // Ignore parse errors on malformed files
+                log.warn("[Run {}] Failed to parse Java file '{}': {}", analysisRunId, sf.getRelativePath(), e.getMessage());
+                skippedFiles.add(sf.getRelativePath() + " (parse error: " + summarizeReason(e) + ")");
             }
         }
 
-        return extractedEndpoints;
+        return new ExtractionResult(extractedEndpoints, skippedFiles);
+    }
+
+    private String summarizeReason(Exception e) {
+        String msg = e.getMessage();
+        if (msg == null || msg.isBlank()) {
+            return e.getClass().getSimpleName();
+        }
+        String firstLine = msg.lines().findFirst().orElse(msg).trim();
+        return firstLine.length() > 140 ? firstLine.substring(0, 140) + "..." : firstLine;
     }
 
     private boolean isController(ClassOrInterfaceDeclaration classDecl) {

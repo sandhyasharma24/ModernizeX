@@ -11,8 +11,22 @@ public record AnalysisRunResponse(
     AnalysisStatus status,
     LocalDateTime startedAt,
     LocalDateTime completedAt,
-    String errorMessage
+    String errorMessage,
+    String skippedFiles,
+    String languageStats,
+    String analysisNotes
 ) {
+    public AnalysisRunResponse(
+            Long id,
+            Long projectId,
+            AnalysisStatus status,
+            LocalDateTime startedAt,
+            LocalDateTime completedAt,
+            String errorMessage,
+            String skippedFiles) {
+        this(id, projectId, status, startedAt, completedAt, errorMessage, skippedFiles, null, null);
+    }
+
     public static AnalysisRunResponse fromEntity(AnalysisRun entity) {
         return new AnalysisRunResponse(
             entity.getId(),
@@ -20,7 +34,10 @@ public record AnalysisRunResponse(
             entity.getStatus(),
             entity.getStartedAt(),
             entity.getCompletedAt(),
-            entity.getErrorMessage()
+            entity.getErrorMessage(),
+            entity.getSkippedFiles(),
+            entity.getLanguageStats(),
+            entity.getAnalysisNotes()
         );
     }
 }

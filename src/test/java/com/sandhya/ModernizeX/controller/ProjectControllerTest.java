@@ -7,11 +7,13 @@ import com.sandhya.ModernizeX.enums.SourceType;
 import com.sandhya.ModernizeX.exception.GlobalExceptionHandler;
 import com.sandhya.ModernizeX.exception.ResourceNotFoundException;
 import com.sandhya.ModernizeX.service.ProjectService;
+import com.sandhya.ModernizeX.service.source.ZipArchiveProvider;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,11 +25,13 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +49,9 @@ class ProjectControllerTest {
 
     @MockitoBean
     private ProjectService projectService;
+
+    @MockitoBean
+    private ZipArchiveProvider zipArchiveProvider;
 
     @Test
     void createProject_withValidRequest_shouldReturn201Created() throws Exception {
@@ -167,5 +174,25 @@ class ProjectControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Project not found with id: 99"));
+    }
+
+    @Test
+    void uploadSourceArchive_withValidZip_shouldUpdateSourceLocationAndReturn200() throws Exception {
+        MockMultipartFile zipFile = new MockMultipartFile(
+                "file", "repo.zip", "application/zip", new byte[]{1, 2, 3});
+        ProjectResponse existing = new ProjectResponse(
+                1L, "Zip Project", "Desc", SourceType.JAVA_SPRING, "zip://pending",
+                LocalDateTime.now(), LocalDateTime.now());
+        ProjectResponse updated = new ProjectResponse(
+                1L, "Zip Project", "Desc", SourceType.JAVA_SPRING, "zip://project-1/source.zip",
+                LocalDateTime.now(), LocalDateTime.now());
+
+        when(projectService.getProjectById(1L)).thenReturn(existing);
+        when(zipArchiveProvider.validateAndStoreUpload(eq(1L), any())).thenReturn("zip://project-1/source.zip");
+        when(projectService.updateSourceLocation(1L, "zip://project-1/source.zip")).thenReturn(updated);
+
+        mockMvc.perform(multipart("/api/v1/projects/1/source/upload").file(zipFile))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sourceLocation").value("zip://project-1/source.zip"));
     }
 }

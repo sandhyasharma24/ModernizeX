@@ -45,6 +45,9 @@ public class Project {
     @Column(name = "source_location", nullable = false)
     private String sourceLocation;
 
+    @Column(name = "source_branch")
+    private String sourceBranch;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

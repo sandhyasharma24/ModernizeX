@@ -74,14 +74,18 @@ public class SecurityConfig {
                 // ADMIN only operations: Project deletion
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/projects/**").hasRole("ADMIN")
 
-                // ANALYST operations: Create projects, run analyses, compatibility testing
+                // ANALYST / ADMIN write operations
                 .requestMatchers(HttpMethod.POST, "/api/v1/projects").hasAnyRole("ANALYST", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/projects/*/source/upload").hasAnyRole("ANALYST", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/projects/*/analyses").hasAnyRole("ANALYST", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/analyses/*/compatibility-tests").hasAnyRole("ANALYST", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/expenses/**").hasAnyRole("ANALYST", "ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/expenses/**").hasAnyRole("ANALYST", "ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/expenses/**").hasAnyRole("ANALYST", "ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/expenses/**").hasAnyRole("ANALYST", "ADMIN")
 
-                // VIEWER operations: Read-only access to projects, analyses, findings, reports, modern expenses
+                // VIEWER+ operations: Read-only access to projects, analyses, findings, reports, modern expenses
                 .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("VIEWER", "ANALYST", "ADMIN")
-                .requestMatchers("/api/v1/expenses/**").permitAll() // Allow modern expense API for compatibility testing
 
                 .anyRequest().authenticated()
             );

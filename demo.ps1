@@ -1,4 +1,4 @@
-# ModernizeX — End-to-End Automated Workflow Demo Script (PowerShell)
+﻿# ModernizeX - End-to-End Automated Workflow Demo Script (PowerShell)
 # Usage: Execute after starting modernizex (:8080) and legacy-expense-api (:8081)
 
 $ErrorActionPreference = "Stop"
@@ -63,5 +63,5 @@ $report = Invoke-RestMethod -Uri "$BaseUrl/api/v1/analyses/$analysisId/report" -
 Write-Host "-> Executive Summary: $($report.modernizationReport.executiveSummary)" -ForegroundColor Green
 
 Write-Host "`n==========================================================" -ForegroundColor Cyan
-Write-Host " DEMO COMPLETE — ALL WORKFLOW STEPS VERIFIED SUCCESSFULLY!" -ForegroundColor Cyan
+Write-Host " DEMO COMPLETE - ALL WORKFLOW STEPS VERIFIED SUCCESSFULLY!" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan

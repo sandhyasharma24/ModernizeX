@@ -45,4 +45,13 @@ public class AnalysisRun {
 
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
+
+    @Column(name = "skipped_files", columnDefinition = "TEXT")
+    private String skippedFiles;
+
+    @Column(name = "language_stats", columnDefinition = "TEXT")
+    private String languageStats;
+
+    @Column(name = "analysis_notes", columnDefinition = "TEXT")
+    private String analysisNotes;
 }

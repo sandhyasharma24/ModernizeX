@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface AnalysisRunRepository extends JpaRepository<AnalysisRun, Long> {
     List<AnalysisRun> findByProjectId(Long projectId);
+
+    List<AnalysisRun> findByProjectIdOrderByStartedAtDescIdDesc(Long projectId);
 }
