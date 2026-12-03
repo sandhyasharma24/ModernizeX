@@ -67,7 +67,8 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .httpBasic(Customizer.withDefaults())
             .authorizeHttpRequests(auth -> auth
-                // Public endpoints for health, openapi docs, and modern expense demo
+                // Public: static UI, health, openapi docs
+                .requestMatchers("/", "/index.html", "/favicon.ico", "/*.css", "/*.js").permitAll()
                 .requestMatchers("/actuator/**", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
 
                 // ADMIN only operations: Project deletion

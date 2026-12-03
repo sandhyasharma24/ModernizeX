@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ModernizeX – Enterprise Modernization Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0a0f1e;--surface:#111827;--surface2:#1a2235;--border:rgba(255,255,255,0.08);
+      --accent:#6366f1;--accent2:#8b5cf6;--accent3:#06b6d4;
+      --success:#10b981;--danger:#ef4444;--warning:#f59e0b;
+      --text:#f1f5f9;--muted:#94a3b8;
+    }
+    html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text)}
+
+    /* ═══ LOGIN ═══ */
+    #login-page{
+      display:flex;align-items:center;justify-content:center;min-height:100vh;
+      background:radial-gradient(ellipse at 20% 50%,rgba(99,102,241,.15) 0%,transparent 60%),
+                 radial-gradient(ellipse at 80% 10%,rgba(139,92,246,.15) 0%,transparent 60%),var(--bg);
+    }
+    .login-card{width:430px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px;
+      box-shadow:0 25px 60px rgba(0,0,0,.5);animation:slideUp .5s ease}
+    @keyframes slideUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+    .login-logo{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+    .login-logo .icon{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+      display:flex;align-items:center;justify-content:center;font-size:22px}
+    .login-logo span{font-size:22px;font-weight:700}.login-logo em{color:var(--accent);font-style:normal}
+    .login-title{font-size:26px;font-weight:700;margin-bottom:6px}
+    .login-sub{color:var(--muted);font-size:14px;margin-bottom:28px}
+    .role-hint{background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.2);border-radius:10px;
+      padding:12px 16px;margin-bottom:24px;font-size:12px;color:var(--muted)}
+    .role-hint strong{color:var(--accent);display:block;margin-bottom:4px;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+    .role-hint code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:4px;font-family:monospace}
+    .form-group{margin-bottom:18px}
+    .form-group label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-bottom:7px}
+    .form-group input,.form-group select{
+      width:100%;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);
+      border-radius:10px;color:var(--text);font-size:14px;font-family:inherit;outline:none;
+      transition:border-color .2s,box-shadow .2s}
+    .form-group input:focus,.form-group select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+    .btn-login{width:100%;padding:13px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+      border:none;border-radius:10px;color:#fff;font-size:15px;font-weight:600;font-family:inherit;
+      cursor:pointer;transition:transform .15s,box-shadow .15s;box-shadow:0 4px 20px rgba(99,102,241,.4)}
+    .btn-login:hover{transform:translateY(-1px);box-shadow:0 6px 25px rgba(99,102,241,.5)}
+    .login-error{display:none;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);
+      border-radius:8px;padding:10px 14px;margin-top:16px;color:#fca5a5;font-size:13px}
+
+    /* ═══ APP SHELL ═══ */
+    #app{display:none;min-height:100vh;flex-direction:column}
+    .topbar{height:64px;display:flex;align-items:center;justify-content:space-between;
+      padding:0 28px;border-bottom:1px solid var(--border);background:rgba(17,24,39,.85);
+      backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+    .topbar-logo{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;cursor:pointer}
+    .topbar-logo .icon{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+      display:flex;align-items:center;justify-content:center;font-size:18px}
+    .topbar-logo em{color:var(--accent);font-style:normal}
+    .topbar-right{display:flex;align-items:center;gap:14px}
+    .user-badge{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--surface2);
+      border:1px solid var(--border);border-radius:8px;font-size:13px}
+    .avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));
+      display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+    .role-tag{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+    .role-ADMIN{background:rgba(239,68,68,.15);color:#fca5a5}
+    .role-ANALYST{background:rgba(99,102,241,.15);color:#a5b4fc}
+    .role-VIEWER{background:rgba(16,185,129,.15);color:#6ee7b7}
+    .btn-logout{padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;
+      color:var(--muted);font-size:13px;cursor:pointer;transition:all .2s;font-family:inherit}
+    .btn-logout:hover{border-color:var(--danger);color:#fca5a5;background:rgba(239,68,68,.08)}
+
+    .main{display:flex;flex:1}
+
+    /* ═══ SIDEBAR ═══ */
+    .sidebar{width:220px;min-height:calc(100vh - 64px);background:var(--surface);
+      border-right:1px solid var(--border);padding:24px 16px;flex-shrink:0}
+    .sidebar-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;
+      color:var(--muted);padding:0 8px;margin-bottom:8px;margin-top:16px}
+    .sidebar-label:first-child{margin-top:0}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;
+      color:var(--muted);font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;margin-bottom:2px}
+    .nav-item:hover{background:var(--surface2);color:var(--text)}
+    .nav-item.active{background:rgba(99,102,241,.15);color:var(--accent)}
+    .nav-icon{font-size:16px;width:20px;text-align:center}
+
+    /* ═══ CONTENT ═══ */
+    .content{flex:1;padding:32px;overflow-y:auto}
+    .hidden{display:none!important}
+
+    /* ═══ BUTTONS ═══ */
+    .btn-primary{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:10px;
+      background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff;
+      font-size:14px;font-weight:600;cursor:pointer;transition:transform .15s,box-shadow .15s;
+      font-family:inherit;box-shadow:0 4px 15px rgba(99,102,241,.3)}
+    .btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(99,102,241,.45)}
+    .btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+    .btn-secondary{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:10px;
+      background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:14px;
+      font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+    .btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+    .btn-danger{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:10px;
+      background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5;font-size:14px;
+      font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+    .btn-danger:hover{background:rgba(239,68,68,.2)}
+
+    /* ═══ SECTION HEADER ═══ */
+    .section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+    .section-title{font-size:20px;font-weight:700}
+    .section-sub{font-size:13px;color:var(--muted);margin-top:3px}
+    .breadcrumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:20px}
+    .breadcrumb span{cursor:pointer;transition:color .15s}.breadcrumb span:hover{color:var(--accent)}
+    .breadcrumb .sep{color:var(--border)}
+
+    /* ═══ CARDS / GRIDS ═══ */
+    .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:28px}
+    .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;transition:transform .2s}
+    .stat-card:hover{transform:translateY(-2px)}
+    .stat-icon{font-size:22px;margin-bottom:8px}
+    .stat-label{font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:500}
+    .stat-value{font-size:28px;font-weight:700}
+    .stat-sub{font-size:11px;color:var(--muted);margin-top:4px}
+
+    .projects-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+    .project-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;
+      cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;animation:fadeIn .3s ease}
+    @keyframes fadeIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+    .project-card:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.3);border-color:rgba(99,102,241,.3)}
+    .project-card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+    .project-id{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+    .badge{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap}
+    .badge-PENDING{background:rgba(245,158,11,.12);color:#fcd34d}
+    .badge-ANALYZING{background:rgba(99,102,241,.12);color:#a5b4fc}
+    .badge-COMPLETED{background:rgba(16,185,129,.12);color:#6ee7b7}
+    .badge-FAILED{background:rgba(239,68,68,.12);color:#fca5a5}
+    .badge-PASS{background:rgba(16,185,129,.12);color:#6ee7b7}
+    .badge-FAIL{background:rgba(239,68,68,.12);color:#fca5a5}
+    .badge-WARNING{background:rgba(245,158,11,.12);color:#fcd34d}
+    .badge-HIGH{background:rgba(239,68,68,.12);color:#fca5a5}
+    .badge-MEDIUM{background:rgba(245,158,11,.12);color:#fcd34d}
+    .badge-LOW{background:rgba(16,185,129,.12);color:#6ee7b7}
+    .project-name{font-size:16px;font-weight:600;margin-bottom:4px}
+    .project-desc{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px;
+      overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .project-footer{display:flex;align-items:center;justify-content:space-between;
+      padding-top:12px;border-top:1px solid var(--border)}
+    .project-meta{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+    .project-actions{display:flex;gap:6px}
+    .btn-icon{width:30px;height:30px;border-radius:7px;border:1px solid var(--border);background:transparent;
+      color:var(--muted);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s}
+    .btn-icon:hover{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3);color:#fca5a5}
+    .btn-icon.view:hover{background:rgba(99,102,241,.1);border-color:rgba(99,102,241,.3);color:#a5b4fc}
+
+    /* ═══ PROJECT DETAIL ═══ */
+    .detail-header{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+      padding:24px;margin-bottom:24px}
+    .detail-name{font-size:24px;font-weight:700;margin-bottom:6px}
+    .detail-meta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px}
+    .meta-chip{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+    .meta-chip strong{color:var(--text)}
+
+    /* Workflow stepper */
+    .stepper{display:flex;align-items:center;margin-bottom:28px;overflow-x:auto;padding-bottom:4px}
+    .step{display:flex;align-items:center;gap:0;flex-shrink:0}
+    .step-bubble{width:32px;height:32px;border-radius:50%;border:2px solid var(--border);
+      background:var(--surface2);display:flex;align-items:center;justify-content:center;
+      font-size:13px;font-weight:700;color:var(--muted);transition:all .3s;flex-shrink:0}
+    .step-bubble.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 0 4px rgba(99,102,241,.2)}
+    .step-bubble.done{background:var(--success);border-color:var(--success);color:#fff}
+    .step-info{margin-left:10px;margin-right:10px}
+    .step-label{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+    .step-label.active{color:var(--accent)}
+    .step-label.done{color:var(--success)}
+    .step-line{width:40px;height:2px;background:var(--border);flex-shrink:0;margin:0 4px}
+    .step-line.done{background:var(--success)}
+
+    /* ═══ ANALYSIS PANEL ═══ */
+    .analysis-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:16px}
+    .analysis-card-header{padding:16px 20px;border-bottom:1px solid var(--border);
+      display:flex;align-items:center;justify-content:space-between}
+    .analysis-card-body{padding:20px}
+
+    /* Findings table */
+    .findings-table{width:100%;border-collapse:collapse}
+    .findings-table th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;
+      color:var(--muted);padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+    .findings-table td{padding:12px 14px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.04)}
+    .findings-table tr:hover td{background:rgba(255,255,255,.02)}
+    .findings-table tr:last-child td{border-bottom:none}
+
+    /* Compat results */
+    .compat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+    .compat-card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px}
+    .compat-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .compat-name{font-size:14px;font-weight:600}
+    .compat-detail{font-size:12px;color:var(--muted);line-height:1.6}
+
+    /* Report */
+    .report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+    .report-stat{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center}
+    .report-stat .num{font-size:36px;font-weight:800;line-height:1}
+    .report-stat .lbl{font-size:12px;color:var(--muted);margin-top:6px}
+
+    /* ═══ API EXPLORER ═══ */
+    .api-panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+    .api-row{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);font-size:13px;transition:background .15s}
+    .api-row:last-child{border-bottom:none}
+    .api-row:hover{background:var(--surface2)}
+    .method-badge{padding:3px 8px;border-radius:5px;font-size:10px;font-weight:700;min-width:44px;text-align:center}
+    .method-GET{background:rgba(16,185,129,.15);color:#6ee7b7}
+    .method-POST{background:rgba(99,102,241,.15);color:#a5b4fc}
+    .method-DELETE{background:rgba(239,68,68,.15);color:#fca5a5}
+    .api-path{font-family:monospace;color:var(--text);flex:1}
+    .api-desc{color:var(--muted);font-size:12px}
+
+    /* ═══ MODAL ═══ */
+    .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+      z-index:200;align-items:center;justify-content:center}
+    .modal-overlay.open{display:flex}
+    .modal{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:32px;
+      width:500px;max-width:95vw;box-shadow:0 30px 70px rgba(0,0,0,.5);animation:slideUp .3s ease;max-height:90vh;overflow-y:auto}
+    .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+    .modal-title{font-size:18px;font-weight:700}
+    .btn-close{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
+    .btn-close:hover{color:var(--text)}
+    .modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:24px}
+    .btn-cancel{padding:10px 18px;border-radius:10px;border:1px solid var(--border);background:transparent;
+      color:var(--muted);font-size:14px;cursor:pointer;font-family:inherit;transition:all .15s}
+    .btn-cancel:hover{background:var(--surface2);color:var(--text)}
+
+    /* ═══ TOAST ═══ */
+    .toast-container{position:fixed;bottom:24px;right:24px;z-index:300;display:flex;flex-direction:column;gap:10px}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:10px;
+      min-width:260px;max-width:360px;font-size:14px;font-weight:500;animation:slideInRight .3s ease;box-shadow:0 8px 25px rgba(0,0,0,.3)}
+    @keyframes slideInRight{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:translateX(0)}}
+    .toast.success{background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);color:#6ee7b7}
+    .toast.error{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.3);color:#fca5a5}
+    .toast.info{background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.3);color:#a5b4fc}
+
+    /* ═══ EMPTY STATE ═══ */
+    .empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+    .empty-icon{font-size:48px;margin-bottom:14px}
+    .empty-title{font-size:18px;font-weight:600;color:var(--text);margin-bottom:8px}
+    .empty-sub{font-size:14px}
+
+    .health-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+    .health-dot.up{background:var(--success);box-shadow:0 0 6px var(--success)}
+    .health-dot.down{background:var(--danger);box-shadow:0 0 6px var(--danger)}
+
+    .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);
+      border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .loading-row{display:flex;align-items:center;gap:10px;padding:20px;color:var(--muted);font-size:14px}
+
+    textarea.form-group{resize:vertical}
+    .info-box{background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.2);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--muted);margin-bottom:20px;line-height:1.6}
+    .info-box strong{color:var(--accent)}
+
+    .divider{height:1px;background:var(--border);margin:24px 0}
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ LOGIN ══════════════ -->
+<div id="login-page">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="icon">🚀</div>
+      <span>Modernize<em>X</em></span>
+    </div>
+    <div class="login-title">Welcome back</div>
+    <div class="login-sub">Sign in to the ModernizeX platform</div>
+    <div class="role-hint">
+      <strong>🔑 Dev credentials</strong>
+      <code>admin</code> / <code>admin_dev_pass</code> &nbsp;·&nbsp;
+      <code>analyst</code> / <code>analyst_dev_pass</code> &nbsp;·&nbsp;
+      <code>viewer</code> / <code>viewer_dev_pass</code>
+    </div>
+    <form id="login-form">
+      <div class="form-group">
+        <label>Username</label>
+        <input id="username" type="text" placeholder="e.g. admin" required autocomplete="username"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input id="password" type="password" placeholder="••••••••••" required autocomplete="current-password"/>
+      </div>
+      <button class="btn-login" type="submit" id="btn-login">Sign In →</button>
+      <div class="login-error" id="login-error">❌ Invalid credentials. Please try again.</div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════ APP ══════════════ -->
+<div id="app">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-logo" onclick="showPage('projects')">
+      <div class="icon">🚀</div>
+      <span>Modernize<em>X</em></span>
+    </div>
+    <div class="topbar-right">
+      <span style="font-size:12px;"><span class="health-dot up" id="health-dot"></span><span id="health-text">Healthy</span></span>
+      <div class="user-badge">
+        <div class="avatar" id="user-avatar">A</div>
+        <span id="user-display">admin</span>
+        <span class="role-tag role-ADMIN" id="role-tag">ADMIN</span>
+      </div>
+      <button class="btn-logout" onclick="logout()">Sign out</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-label">Platform</div>
+      <div class="nav-item active" id="nav-projects" onclick="showPage('projects')"><span class="nav-icon">📁</span>Projects</div>
+      <div class="nav-item" id="nav-api" onclick="showPage('api')"><span class="nav-icon">⚡</span>API Explorer</div>
+      <div class="nav-item" id="nav-health" onclick="showPage('health')"><span class="nav-icon">💚</span>Health</div>
+      <div class="sidebar-label">Links</div>
+      <div class="nav-item" onclick="window.open('/swagger-ui.html','_blank')"><span class="nav-icon">📖</span>Swagger UI</div>
+      <div class="nav-item" onclick="window.open('/actuator','_blank')"><span class="nav-icon">🔧</span>Actuator</div>
+    </div>
+
+    <!-- Pages -->
+    <div class="content">
+
+      <!-- ─ PROJECTS LIST ─ -->
+      <div id="page-projects">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-icon">📁</div><div class="stat-label">Total Projects</div><div class="stat-value" id="stat-total">—</div><div class="stat-sub">all time</div></div>
+          <div class="stat-card"><div class="stat-icon">🔍</div><div class="stat-label">Platform Status</div><div class="stat-value" id="stat-status" style="font-size:18px;color:var(--success)">UP</div><div class="stat-sub">all services</div></div>
+          <div class="stat-card"><div class="stat-icon">🗄️</div><div class="stat-label">Database</div><div class="stat-value" id="stat-db" style="font-size:18px;color:var(--accent)">H2</div><div class="stat-sub">in-memory</div></div>
+        </div>
+        <div class="section-header">
+          <div><div class="section-title">Projects</div><div class="section-sub">Click a project to view details and run analysis</div></div>
+          <button class="btn-primary" id="btn-new-project" onclick="openModal('create-project')">＋ New Project</button>
+        </div>
+        <div id="projects-list" class="projects-grid"></div>
+      </div>
+
+      <!-- ─ PROJECT DETAIL ─ -->
+      <div id="page-detail" class="hidden">
+        <div class="breadcrumb">
+          <span onclick="showPage('projects')">📁 Projects</span>
+          <span class="sep">/</span>
+          <span id="bc-project-name" style="color:var(--text)">—</span>
+        </div>
+
+        <!-- Project info header -->
+        <div class="detail-header">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+              <div class="detail-name" id="d-name">—</div>
+              <div style="font-size:13px;color:var(--muted);margin-top:4px" id="d-desc">—</div>
+              <div class="detail-meta">
+                <div class="meta-chip">🔖 ID: <strong id="d-id">—</strong></div>
+                <div class="meta-chip">⚙️ Type: <strong id="d-type">—</strong></div>
+                <div class="meta-chip">📂 Location: <strong id="d-loc" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</strong></div>
+                <div class="meta-chip">📅 Created: <strong id="d-created">—</strong></div>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap" id="d-actions">
+              <button class="btn-primary" id="btn-run-analysis" onclick="runAnalysis()">▶ Run Analysis</button>
+              <button class="btn-danger" id="btn-del-project" onclick="deleteCurrentProject()">🗑 Delete</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Workflow stepper -->
+        <div class="stepper" id="stepper">
+          <div class="step">
+            <div class="step-bubble done" id="step-1-b">1</div>
+            <div class="step-info"><div class="step-label done" id="step-1-l">Created</div></div>
+          </div>
+          <div class="step-line" id="line-1"></div>
+          <div class="step">
+            <div class="step-bubble" id="step-2-b">2</div>
+            <div class="step-info"><div class="step-label" id="step-2-l">Analysis</div></div>
+          </div>
+          <div class="step-line" id="line-2"></div>
+          <div class="step">
+            <div class="step-bubble" id="step-3-b">3</div>
+            <div class="step-info"><div class="step-label" id="step-3-l">Findings</div></div>
+          </div>
+          <div class="step-line" id="line-3"></div>
+          <div class="step">
+            <div class="step-bubble" id="step-4-b">4</div>
+            <div class="step-info"><div class="step-label" id="step-4-l">Compat Tests</div></div>
+          </div>
+          <div class="step-line" id="line-4"></div>
+          <div class="step">
+            <div class="step-bubble" id="step-5-b">5</div>
+            <div class="step-info"><div class="step-label" id="step-5-l">Report</div></div>
+          </div>
+        </div>
+
+        <!-- Analysis tabs -->
+        <div id="analysis-section" class="hidden">
+          <div style="display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:24px" id="analysis-tabs">
+            <div class="nav-item active" style="border-radius:0;border-bottom:2px solid var(--accent);padding:10px 16px" onclick="showAnalysisTab('findings')" id="atab-findings">🔍 Findings</div>
+            <div class="nav-item" style="border-radius:0;border-bottom:2px solid transparent;padding:10px 16px" onclick="showAnalysisTab('endpoints')" id="atab-endpoints">🔗 Endpoints</div>
+            <div class="nav-item" style="border-radius:0;border-bottom:2px solid transparent;padding:10px 16px" onclick="showAnalysisTab('rules')" id="atab-rules">📋 Business Rules</div>
+            <div class="nav-item" style="border-radius:0;border-bottom:2px solid transparent;padding:10px 16px" onclick="showAnalysisTab('compat')" id="atab-compat">🧪 Compat Tests</div>
+            <div class="nav-item" style="border-radius:0;border-bottom:2px solid transparent;padding:10px 16px" onclick="showAnalysisTab('report')" id="atab-report">📊 Report</div>
+          </div>
+
+          <!-- Findings -->
+          <div id="atab-content-findings">
+            <div class="section-header" style="margin-bottom:16px">
+              <div><div class="section-title" style="font-size:17px">Modernization Findings</div></div>
+            </div>
+            <div id="findings-content"></div>
+          </div>
+
+          <!-- Endpoints -->
+          <div id="atab-content-endpoints" class="hidden">
+            <div class="section-title" style="font-size:17px;margin-bottom:16px">Extracted API Endpoints</div>
+            <div id="endpoints-content"></div>
+          </div>
+
+          <!-- Business Rules -->
+          <div id="atab-content-rules" class="hidden">
+            <div class="section-title" style="font-size:17px;margin-bottom:16px">Extracted Business Rules</div>
+            <div id="rules-content"></div>
+          </div>
+
+          <!-- Compat Tests -->
+          <div id="atab-content-compat" class="hidden">
+            <div class="section-header" style="margin-bottom:16px">
+              <div><div class="section-title" style="font-size:17px">Compatibility Tests</div><div class="section-sub">Tests run against legacy-expense-api (port 8081) and ModernizeX (port 8080)</div></div>
+              <button class="btn-primary" onclick="runCompatTests()">▶ Run Tests</button>
+            </div>
+            <div id="compat-content"></div>
+          </div>
+
+          <!-- Report -->
+          <div id="atab-content-report" class="hidden">
+            <div class="section-header" style="margin-bottom:16px">
+              <div><div class="section-title" style="font-size:17px">Aggregate Report</div></div>
+              <button class="btn-secondary" onclick="loadReport()">🔄 Refresh</button>
+            </div>
+            <div id="report-content"></div>
+          </div>
+        </div>
+
+        <!-- No analysis yet state -->
+        <div id="no-analysis-state">
+          <div class="analysis-card">
+            <div class="analysis-card-body">
+              <div class="empty-state">
+                <div class="empty-icon">🔍</div>
+                <div class="empty-title">No analysis run yet</div>
+                <div class="empty-sub" style="margin-bottom:20px">Click <strong style="color:var(--accent)">▶ Run Analysis</strong> above to start the modernization analysis for this project.</div>
+                <div class="info-box" style="text-align:left;max-width:500px;margin:0 auto">
+                  <strong>What happens when you run analysis?</strong><br/>
+                  1. Source code at the configured location is parsed<br/>
+                  2. API endpoints &amp; business rules are extracted<br/>
+                  3. Modernization findings &amp; recommendations are generated<br/>
+                  4. Compatibility tests compare legacy vs modern APIs<br/>
+                  5. An aggregate report is produced
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─ API EXPLORER ─ -->
+      <div id="page-api" class="hidden">
+        <div class="section-title" style="margin-bottom:6px">API Explorer</div>
+        <div class="section-sub" style="margin-bottom:24px">All REST endpoints provided by ModernizeX</div>
+        <div class="api-panel">
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/projects</span><span class="api-desc">List all projects</span></div>
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/projects/{id}</span><span class="api-desc">Get project by ID</span></div>
+          <div class="api-row"><span class="method-badge method-POST">POST</span><span class="api-path">/api/v1/projects</span><span class="api-desc">Create a new project</span></div>
+          <div class="api-row"><span class="method-badge method-DELETE">DEL</span><span class="api-path">/api/v1/projects/{id}</span><span class="api-desc">Delete project (ADMIN)</span></div>
+          <div class="api-row"><span class="method-badge method-POST">POST</span><span class="api-path">/api/v1/projects/{id}/analyses</span><span class="api-desc">Start analysis run</span></div>
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}</span><span class="api-desc">Get analysis status</span></div>
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}/findings</span><span class="api-desc">List modernization findings</span></div>
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}/endpoints</span><span class="api-desc">List extracted API endpoints</span></div>
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}/business-rules</span><span class="api-desc">List extracted business rules</span></div>
+          <div class="api-row"><span class="method-badge method-POST">POST</span><span class="api-path">/api/v1/analyses/{id}/compatibility-tests</span><span class="api-desc">Run compatibility tests</span></div>
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/api/v1/analyses/{id}/report</span><span class="api-desc">Get aggregate report</span></div>
+          <div class="api-row"><span class="method-badge method-GET">GET</span><span class="api-path">/actuator/health</span><span class="api-desc">Application health</span></div>
+        </div>
+      </div>
+
+      <!-- ─ HEALTH ─ -->
+      <div id="page-health" class="hidden">
+        <div class="section-title" style="margin-bottom:6px">Application Health</div>
+        <div class="section-sub" style="margin-bottom:24px">Live data from /actuator/health</div>
+        <pre id="health-json" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;font-size:13px;line-height:1.6;color:#a5b4fc;overflow:auto">Loading…</pre>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ══════════════ MODAL: Create Project ══════════════ -->
+<div class="modal-overlay" id="modal-create-project">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Create New Project</div>
+      <button class="btn-close" onclick="closeModal('create-project')">✕</button>
+    </div>
+    <form id="project-form">
+      <div class="form-group"><label>Project Name *</label><input id="proj-name" type="text" placeholder="e.g. Legacy Expense Modernization" required maxlength="255"/></div>
+      <div class="form-group"><label>Description</label><input id="proj-desc" type="text" placeholder="Short description of this modernization project" maxlength="2000"/></div>
+      <div class="form-group">
+        <label>Source Type *</label>
+        <select id="proj-source-type" required>
+          <option value="">Select source type…</option>
+          <option value="JAVA_SPRING">Java Spring</option>
+          <option value="JAVA_EE">Java EE</option>
+          <option value="DOTNET">.NET</option>
+          <option value="COBOL">COBOL</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Source Location * <span style="color:var(--muted);font-weight:400">(path or URL)</span></label><input id="proj-source-location" type="text" placeholder="e.g. /path/to/legacy-api or https://github.com/org/repo" required maxlength="500"/></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" onclick="closeModal('create-project')">Cancel</button>
+        <button type="submit" class="btn-primary" id="btn-create">Create Project</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+  // ─── State ─────────────────────────────────────────────────
+  let currentUser = null, currentPass = null, currentRole = null;
+  let currentProject = null, currentAnalysis = null;
+
+  // ─── Auth ──────────────────────────────────────────────────
+  function authH(extra) {
+    return { 'Authorization': 'Basic ' + btoa(currentUser + ':' + currentPass), ...extra };
+  }
+
+  // ─── Login ─────────────────────────────────────────────────
+  document.getElementById('login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-login');
+    const errEl = document.getElementById('login-error');
+    errEl.style.display = 'none';
+    btn.textContent = 'Signing in…'; btn.disabled = true;
+    const user = document.getElementById('username').value.trim();
+    const pass = document.getElementById('password').value;
+    try {
+      const res = await fetch('/api/v1/projects', { headers: { 'Authorization': 'Basic ' + btoa(user + ':' + pass) } });
+      if (res.status === 401 || res.status === 403) throw new Error();
+      currentUser = user; currentPass = pass;
+      currentRole = user === 'admin' ? 'ADMIN' : user === 'analyst' ? 'ANALYST' : 'VIEWER';
+      startDashboard();
+    } catch { errEl.style.display = 'block'; }
+    finally { btn.textContent = 'Sign In →'; btn.disabled = false; }
+  });
+
+  function startDashboard() {
+    document.getElementById('login-page').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    document.getElementById('user-display').textContent = currentUser;
+    document.getElementById('user-avatar').textContent = currentUser[0].toUpperCase();
+    const rt = document.getElementById('role-tag');
+    rt.textContent = currentRole; rt.className = 'role-tag role-' + currentRole;
+    if (currentRole === 'VIEWER') document.getElementById('btn-new-project').style.display = 'none';
+    checkHealth(); loadProjects(); showPage('projects');
+  }
+
+  function logout() {
+    currentUser = currentPass = currentRole = currentProject = currentAnalysis = null;
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('login-page').style.display = 'flex';
+    document.getElementById('username').value = '';
+    document.getElementById('password').value = '';
+  }
+
+  // ─── Page routing ───────────────────────────────────────────
+  function showPage(page) {
+    ['projects','detail','api','health'].forEach(p => {
+      document.getElementById('page-' + p).classList.toggle('hidden', p !== page);
+    });
+    ['projects','api','health'].forEach(n => {
+      const el = document.getElementById('nav-' + n);
+      if (el) el.classList.toggle('active', n === page);
+    });
+    if (page === 'health') checkHealth();
+  }
+
+  // ─── Projects list ──────────────────────────────────────────
+  async function loadProjects() {
+    const list = document.getElementById('projects-list');
+    list.innerHTML = '<div class="loading-row"><div class="spinner"></div> Loading projects…</div>';
+    try {
+      const res = await fetch('/api/v1/projects', { headers: authH() });
+      const data = await res.json();
+      document.getElementById('stat-total').textContent = data.length;
+      if (!data.length) {
+        list.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+          <div class="empty-icon">📂</div>
+          <div class="empty-title">No projects yet</div>
+          <div class="empty-sub">Click "New Project" to create your first modernization project.</div>
+        </div>`;
+        return;
+      }
+      list.innerHTML = '';
+      data.forEach(p => list.appendChild(buildProjectCard(p)));
+    } catch { list.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">⚠️</div><div class="empty-title">Failed to load projects</div></div>'; }
+  }
+
+  function buildProjectCard(p) {
+    const el = document.createElement('div');
+    el.className = 'project-card';
+    const date = p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A';
+    const typeIcon = { JAVA_SPRING:'☕', JAVA_EE:'☕', DOTNET:'🔷', COBOL:'🖥️', OTHER:'📦' }[p.sourceType] || '📦';
+    el.innerHTML = `
+      <div class="project-card-top">
+        <span class="project-id">#${p.id}</span>
+        <span class="badge badge-PENDING">${typeIcon} ${p.sourceType || 'UNKNOWN'}</span>
+      </div>
+      <div class="project-name">${esc(p.name)}</div>
+      <div class="project-desc">${esc(p.description || 'No description.')}</div>
+      <div class="project-footer">
+        <div class="project-meta"><span>📅 ${date}</span><span>📂 ${esc((p.sourceLocation||'').substring(0,30))}${(p.sourceLocation||'').length>30?'…':''}</span></div>
+        <div class="project-actions">
+          ${currentRole === 'ADMIN' ? `<button class="btn-icon" title="Delete" onclick="event.stopPropagation();deleteProject(${p.id})">🗑️</button>` : ''}
+        </div>
+      </div>`;
+    el.addEventListener('click', () => openProjectDetail(p));
+    return el;
+  }
+
+  // ─── Project detail ─────────────────────────────────────────
+  async function openProjectDetail(p) {
+    currentProject = p; currentAnalysis = null;
+    document.getElementById('bc-project-name').textContent = p.name;
+    document.getElementById('d-name').textContent = p.name;
+    document.getElementById('d-desc').textContent = p.description || 'No description.';
+    document.getElementById('d-id').textContent = p.id;
+    document.getElementById('d-type').textContent = p.sourceType;
+    document.getElementById('d-loc').textContent = p.sourceLocation;
+    document.getElementById('d-loc').title = p.sourceLocation;
+    document.getElementById('d-created').textContent = p.createdAt ? new Date(p.createdAt).toLocaleString() : 'N/A';
+
+    if (currentRole !== 'ADMIN') document.getElementById('btn-del-project').style.display = 'none';
+    if (currentRole === 'VIEWER') document.getElementById('btn-run-analysis').style.display = 'none';
+
+    resetStepper(); resetAnalysisTabs();
+    document.getElementById('analysis-section').classList.add('hidden');
+    document.getElementById('no-analysis-state').classList.remove('hidden');
+    showPage('detail');
+  }
+
+  // ─── Stepper ────────────────────────────────────────────────
+  function resetStepper() {
+    for (let i = 2; i <= 5; i++) {
+      document.getElementById('step-' + i + '-b').className = 'step-bubble';
+      document.getElementById('step-' + i + '-l').className = 'step-label';
+    }
+    for (let i = 1; i <= 4; i++) document.getElementById('line-' + i).className = 'step-line';
+  }
+
+  function activateStepper(step) {
+    for (let i = 2; i <= step; i++) {
+      const b = document.getElementById('step-' + i + '-b');
+      const l = document.getElementById('step-' + i + '-l');
+      if (i < step) { b.className = 'step-bubble done'; l.className = 'step-label done'; }
+      else          { b.className = 'step-bubble active'; l.className = 'step-label active'; }
+      if (i > 1) document.getElementById('line-' + (i-1)).className = 'step-line done';
+    }
+  }
+
+  // ─── Run Analysis ───────────────────────────────────────────
+  async function runAnalysis() {
+    if (!currentProject) return;
+    const btn = document.getElementById('btn-run-analysis');
+    btn.disabled = true; btn.innerHTML = '<div class="spinner"></div> Running…';
+    activateStepper(2);
+    document.getElementById('no-analysis-state').classList.add('hidden');
+    document.getElementById('analysis-section').classList.remove('hidden');
+    setFindingsLoading();
+
+    try {
+      const res = await fetch(`/api/v1/projects/${currentProject.id}/analyses`, {
+        method: 'POST', headers: authH({ 'Content-Type': 'application/json' }), body: '{}'
+      });
+      if (!res.ok) { const e = await res.json().catch(()=>{}); throw new Error(e?.message || res.status); }
+      currentAnalysis = await res.json();
+      toast('Analysis started! Loading results…', 'info');
+      activateStepper(3);
+      await loadFindings();
+      await loadEndpoints();
+      await loadBusinessRules();
+      toast('Analysis complete! ✅', 'success');
+      activateStepper(5);
+    } catch(e) {
+      toast('Analysis failed: ' + e.message, 'error');
+      document.getElementById('findings-content').innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><div class="empty-title">Analysis failed</div><div class="empty-sub">${esc(e.message)}</div></div>`;
+      activateStepper(2);
+    } finally {
+      btn.disabled = false; btn.innerHTML = '▶ Re-run Analysis';
+    }
+  }
+
+  function setFindingsLoading() {
+    ['findings','endpoints','rules','compat','report'].forEach(tab => {
+      const el = document.getElementById(tab + '-content');
+      if (el) el.innerHTML = '<div class="loading-row"><div class="spinner"></div> Loading…</div>';
+    });
+  }
+
+  // ─── Findings ───────────────────────────────────────────────
+  async function loadFindings() {
+    if (!currentAnalysis) return;
+    const el = document.getElementById('findings-content');
+    try {
+      const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/findings`, { headers: authH() });
+      const data = await res.json();
+      if (!data.length) { el.innerHTML = emptyState('🎉','No findings','The source looks clean!'); return; }
+      el.innerHTML = `<div class="analysis-card">
+        <table class="findings-table">
+          <thead><tr>
+            <th>Category</th><th>Severity</th><th>Title</th><th>Description</th><th>File</th>
+          </tr></thead>
+          <tbody>${data.map(f => `<tr>
+            <td><span class="badge badge-${f.category||'LOW'}">${esc(f.category||'—')}</span></td>
+            <td><span class="badge badge-${f.severity||'LOW'}">${esc(f.severity||'—')}</span></td>
+            <td style="font-weight:600;max-width:200px">${esc(f.title||'—')}</td>
+            <td style="color:var(--muted);max-width:260px;font-size:12px">${esc(f.description||'—')}</td>
+            <td style="font-family:monospace;font-size:11px;color:var(--muted)">${esc(f.sourceFile||'—')}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+    } catch { el.innerHTML = emptyState('⚠️','Failed to load findings',''); }
+  }
+
+  // ─── Endpoints ──────────────────────────────────────────────
+  async function loadEndpoints() {
+    if (!currentAnalysis) return;
+    const el = document.getElementById('endpoints-content');
+    try {
+      const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/endpoints`, { headers: authH() });
+      const data = await res.json();
+      if (!data.length) { el.innerHTML = emptyState('📭','No endpoints extracted',''); return; }
+      el.innerHTML = `<div class="analysis-card">
+        <table class="findings-table">
+          <thead><tr><th>Method</th><th>Path</th><th>Description</th><th>Deprecated?</th></tr></thead>
+          <tbody>${data.map(e => `<tr>
+            <td><span class="method-badge method-${e.httpMethod||'GET'}">${esc(e.httpMethod||'—')}</span></td>
+            <td style="font-family:monospace;font-size:12px">${esc(e.path||'—')}</td>
+            <td style="color:var(--muted);font-size:12px">${esc(e.description||'—')}</td>
+            <td>${e.deprecated ? '<span class="badge badge-FAIL">Yes</span>' : '<span class="badge badge-PASS">No</span>'}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+    } catch { el.innerHTML = emptyState('⚠️','Failed to load endpoints',''); }
+  }
+
+  // ─── Business Rules ─────────────────────────────────────────
+  async function loadBusinessRules() {
+    if (!currentAnalysis) return;
+    const el = document.getElementById('rules-content');
+    try {
+      const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/business-rules`, { headers: authH() });
+      const data = await res.json();
+      if (!data.length) { el.innerHTML = emptyState('📋','No business rules extracted',''); return; }
+      el.innerHTML = `<div class="analysis-card">
+        <table class="findings-table">
+          <thead><tr><th>Rule Name</th><th>Description</th><th>Source File</th></tr></thead>
+          <tbody>${data.map(r => `<tr>
+            <td style="font-weight:600">${esc(r.ruleName||r.name||'—')}</td>
+            <td style="color:var(--muted);font-size:12px">${esc(r.description||'—')}</td>
+            <td style="font-family:monospace;font-size:11px;color:var(--muted)">${esc(r.sourceFile||'—')}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+    } catch { el.innerHTML = emptyState('⚠️','Failed to load business rules',''); }
+  }
+
+  // ─── Compat Tests ───────────────────────────────────────────
+  async function runCompatTests() {
+    if (!currentAnalysis) { toast('Run an analysis first', 'error'); return; }
+    const el = document.getElementById('compat-content');
+    el.innerHTML = '<div class="loading-row"><div class="spinner"></div> Running compatibility tests…</div>';
+    activateStepper(4);
+    try {
+      const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/compatibility-tests`, {
+        method: 'POST', headers: authH()
+      });
+      const data = await res.json();
+      renderCompatResults(data);
+      toast('Compatibility tests complete!', 'success');
+      activateStepper(5);
+    } catch(e) { el.innerHTML = emptyState('❌','Tests failed',e.message); }
+  }
+
+  function renderCompatResults(data) {
+    const el = document.getElementById('compat-content');
+    if (!data.length) { el.innerHTML = emptyState('📭','No test results',''); return; }
+    const pass = data.filter(d => d.result === 'PASS').length;
+    el.innerHTML = `
+      <div class="stats-grid" style="margin-bottom:20px">
+        <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-label">Passed</div><div class="stat-value" style="color:var(--success)">${pass}</div></div>
+        <div class="stat-card"><div class="stat-icon">❌</div><div class="stat-label">Failed</div><div class="stat-value" style="color:var(--danger)">${data.length-pass}</div></div>
+        <div class="stat-card"><div class="stat-icon">🧪</div><div class="stat-label">Total Tests</div><div class="stat-value">${data.length}</div></div>
+      </div>
+      <div class="compat-grid">${data.map(r => `
+        <div class="compat-card">
+          <div class="compat-card-top">
+            <div class="compat-name">${esc(r.testName||r.name||'Test')}</div>
+            <span class="badge badge-${r.result||'FAIL'}">${esc(r.result||'—')}</span>
+          </div>
+          <div class="compat-detail">${esc(r.details||r.message||'No details.')}</div>
+        </div>`).join('')}
+      </div>`;
+  }
+
+  // ─── Report ─────────────────────────────────────────────────
+  async function loadReport() {
+    if (!currentAnalysis) { toast('Run an analysis first', 'error'); return; }
+    const el = document.getElementById('report-content');
+    el.innerHTML = '<div class="loading-row"><div class="spinner"></div> Loading report…</div>';
+    try {
+      const res  = await fetch(`/api/v1/analyses/${currentAnalysis.id}/report`, { headers: authH() });
+      const data = await res.json();
+      el.innerHTML = `
+        <div class="report-grid">
+          <div class="report-stat"><div class="num" style="color:var(--accent)">${data.totalFindings ?? '—'}</div><div class="lbl">Total Findings</div></div>
+          <div class="report-stat"><div class="num" style="color:var(--danger)">${data.criticalFindings ?? data.highSeverityFindings ?? '—'}</div><div class="lbl">High Severity</div></div>
+          <div class="report-stat"><div class="num" style="color:var(--accent3)">${data.totalEndpoints ?? '—'}</div><div class="lbl">API Endpoints</div></div>
+          <div class="report-stat"><div class="num" style="color:var(--success)">${data.totalBusinessRules ?? '—'}</div><div class="lbl">Business Rules</div></div>
+        </div>
+        <div class="analysis-card">
+          <div class="analysis-card-header"><strong>Raw Report JSON</strong></div>
+          <div class="analysis-card-body">
+            <pre style="font-size:12px;color:#a5b4fc;overflow:auto;line-height:1.6">${esc(JSON.stringify(data, null, 2))}</pre>
+          </div>
+        </div>`;
+    } catch(e) { el.innerHTML = emptyState('⚠️','Failed to load report', e.message); }
+  }
+
+  // ─── Analysis tabs ───────────────────────────────────────────
+  const analysisTabs = ['findings','endpoints','rules','compat','report'];
+  function showAnalysisTab(tab) {
+    analysisTabs.forEach(t => {
+      document.getElementById('atab-content-' + t).classList.toggle('hidden', t !== tab);
+      const btn = document.getElementById('atab-' + t);
+      btn.classList.toggle('active', t === tab);
+      btn.style.borderBottomColor = t === tab ? 'var(--accent)' : 'transparent';
+      btn.style.color = t === tab ? 'var(--accent)' : '';
+    });
+    if (tab === 'report' && currentAnalysis) loadReport();
+  }
+
+  function resetAnalysisTabs() {
+    analysisTabs.forEach(t => {
+      const el = document.getElementById(t + '-content');
+      if (el) el.innerHTML = '';
+    });
+    showAnalysisTab('findings');
+  }
+
+  // ─── Delete project ──────────────────────────────────────────
+  async function deleteProject(id) {
+    if (!confirm('Delete project #' + id + '? This cannot be undone.')) return;
+    try {
+      const res = await fetch('/api/v1/projects/' + id, { method: 'DELETE', headers: authH() });
+      if (res.ok || res.status === 204) { toast('Project deleted.', 'success'); loadProjects(); }
+      else toast('Delete failed: ' + res.status, 'error');
+    } catch { toast('Network error.', 'error'); }
+  }
+
+  async function deleteCurrentProject() {
+    if (!currentProject) return;
+    if (!confirm('Delete project "' + currentProject.name + '"? This cannot be undone.')) return;
+    try {
+      const res = await fetch('/api/v1/projects/' + currentProject.id, { method: 'DELETE', headers: authH() });
+      if (res.ok || res.status === 204) {
+        toast('Project deleted.', 'success');
+        currentProject = null; currentAnalysis = null;
+        await loadProjects(); showPage('projects');
+      } else toast('Delete failed: ' + res.status, 'error');
+    } catch { toast('Network error.', 'error'); }
+  }
+
+  // ─── Create project ───────────────────────────────────────────
+  document.getElementById('project-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = document.getElementById('proj-name').value.trim();
+    const desc = document.getElementById('proj-desc').value.trim();
+    const sourceType = document.getElementById('proj-source-type').value;
+    const sourceLocation = document.getElementById('proj-source-location').value.trim();
+    const btn = document.getElementById('btn-create');
+    btn.disabled = true; btn.textContent = 'Creating…';
+    try {
+      const res = await fetch('/api/v1/projects', {
+        method: 'POST',
+        headers: authH({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ name, description: desc, sourceType, sourceLocation })
+      });
+      if (res.ok || res.status === 201) {
+        const p = await res.json();
+        toast('Project created! 🎉', 'success');
+        closeModal('create-project');
+        await loadProjects();
+        openProjectDetail(p);   // ← go straight to the detail page
+      } else {
+        const err = await res.json().catch(()=>({}));
+        const msg = err.message || (err.errors && Object.values(err.errors).join(', ')) || res.status;
+        toast('Error: ' + msg, 'error');
+      }
+    } catch { toast('Network error.', 'error'); }
+    finally { btn.disabled = false; btn.textContent = 'Create Project'; }
+  });
+
+  // ─── Modals ──────────────────────────────────────────────────
+  function openModal(id)  { document.getElementById('modal-' + id).classList.add('open'); }
+  function closeModal(id) {
+    document.getElementById('modal-' + id).classList.remove('open');
+    document.getElementById('project-form')?.reset();
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open')); });
+
+  // ─── Health ──────────────────────────────────────────────────
+  async function checkHealth() {
+    try {
+      const data = await fetch('/actuator/health').then(r => r.json());
+      const up = data.status === 'UP';
+      document.getElementById('health-dot').className = 'health-dot ' + (up ? 'up' : 'down');
+      document.getElementById('health-text').textContent = up ? 'Healthy' : 'Unhealthy';
+      document.getElementById('stat-status').textContent = data.status;
+      document.getElementById('stat-status').style.color = up ? 'var(--success)' : 'var(--danger)';
+      const dbComp = data.components?.db;
+      if (dbComp) document.getElementById('stat-db').textContent = dbComp.details?.database || 'DB';
+      document.getElementById('health-json').textContent = JSON.stringify(data, null, 2);
+    } catch {
+      document.getElementById('health-dot').className = 'health-dot down';
+      document.getElementById('health-text').textContent = 'Unreachable';
+    }
+  }
+
+  // ─── Toast ───────────────────────────────────────────────────
+  function toast(msg, type = 'info') {
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.textContent = { success:'✅ ', error:'❌ ', info:'ℹ️ ' }[type] + msg;
+    document.getElementById('toast-container').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function emptyState(icon, title, sub) {
+    return `<div class="empty-state"><div class="empty-icon">${icon}</div><div class="empty-title">${title}</div><div class="empty-sub">${sub}</div></div>`;
+  }
+</script>
+</body>
+</html>
